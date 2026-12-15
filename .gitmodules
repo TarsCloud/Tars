@@ -37,3 +37,6 @@
 [submodule "protoc"]
 	path = protoc
 	url = https://github.com/TarsCloud/protoc
+[submodule "python"]
+	path = python
+	url = https://github.com/TarsCloud/TarsPython
