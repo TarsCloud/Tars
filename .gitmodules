@@ -34,3 +34,6 @@
 [submodule "rust"]
 	path = rust
 	url = https://github.com/TarsCloud/TarsRust
+[submodule "protoc"]
+	path = protoc
+	url = https://github.com/TarsCloud/protoc
