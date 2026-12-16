@@ -180,6 +180,14 @@ TARS_TEST_RPC_COUNT=1000 timeout -k 5 240 wine ./rpc.exe --gtest_filter=HelloTes
 
 专项验证使用不带诊断代码的 `rpc.exe`，SHA-256 为 `436d34ea57108dfe5c32fab0836a58bdf251b042cc5785969f2092c9aa409849`。4 个独立 Wine 环境各串行启动 5 次染色组，20 次均通过。另有单项重复与混合组复测。合计每个染色用例 29 次，`winServerAsync` 27 次，其中 3 次使用默认请求量，其他轮次设置 `TARS_TEST_RPC_COUNT=3`。本地明细在 `cpp/build/unit-results/20261216-wine-exit/`。本轮只复测相关用例。
 
+#### 2026-12-16 Wine 全量复测
+
+TarsCpp `a2e313e` 的同一份 Windows x64 程序在 9 个隔离环境中分 65 组运行，全部正常退出。按注册名去重后通过 392/392 项，其中 RPC 114 项、其他测试 278 项。逐项检查了 XML 完成状态，无跳过。SHA-256 为 `31f188c8343ecea36de487b1a306c21c3d284a6dad6b55c59421907fed60dec7`。
+
+首轮将通知和服务重启组放进了连接超时测试使用的受限网络，两个分组超时。复测将本地服务移回回环网络，保留原分组超时限制。`UtilEpollTest.OUTEvents` 曾因固定等待 5 毫秒和跨线程计数不同步而失败，断言提前返回又导致事件循环无法结束。修复后先等待初始可写事件，再逐轮检查 100 次重新注册，各需恰好一次回调，并保证循环退出。Wine 与 macOS 各追加连续 30 轮通过。
+
+沿用上文的缩减负载配置，染色测试保留默认处理线程数。首轮与最终记录分别位于本地 `cpp/build/unit-results/20261216-wine-full-d21f9f7/` 和 `cpp/build/unit-results/20261216-wine-full-a2e313e/`。`results.tsv` 按批次和组名关联 `xml/`，`attempts.tsv` 记录进程退出码，`logs/` 保留实际运行参数和完整输出。
+
 ### Windows 离线验证包
 
 ```sh
