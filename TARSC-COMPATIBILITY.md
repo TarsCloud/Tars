@@ -30,7 +30,7 @@ export TARSC_ASSETS=/path/to/release-assets
 ./scripts/test-compat.sh all
 ```
 
-可以单独执行下表任一组。每次运行创建一个临时结果目录，保留 `versions.txt`、`results.txt`、分组日志和构建目录，便于失败后排查。任一组失败都会返回非零状态。检查完可删除本次结果目录。默认并行编译数为 4，可设置 `JOBS`。C++、Framework、Node RPC 和跨语言工程使用 Git 提交导出，部分示例及测试脚本直接读取工作区。复测修改前先确认各仓库 HEAD 和工作区内容。
+可以单独执行下表任一组。`all` 保留原来的 12 组检查。需要专用运行环境的平台组在下文单独执行。每次运行创建一个临时结果目录，保留 `versions.txt`、`results.txt`、分组日志和构建目录，便于失败后排查。任一组失败都会返回非零状态。检查完可删除本次结果目录。默认并行编译数为 4，可设置 `JOBS`。C++、Framework、Node RPC 和跨语言工程使用 Git 提交导出，部分示例及测试脚本直接读取工作区。复测修改前先确认各仓库 HEAD 和工作区内容。
 
 | 分组 | 验收内容 | 本轮结果 |
 | --- | --- | --- |
@@ -54,4 +54,57 @@ export TARSC_ASSETS=/path/to/release-assets
 - Node.js 需要 npm 依赖源或缓存。可用 `NODE_TEST_ROOT` 指定已有 TypeScript 和 @types/node 的 npm 前缀。RPC 单测使用仓库锁文件安装依赖。旧版依赖仍会有弃用警告。
 - PHP 默认使用本机 PHP、phptars 和 Composer。设置 `TARS_PHP_IMAGE` 可在本地 Linux 镜像内断网编译两种扩展。镜像需有 Bash、C 编译器、PHP CLI、开发头文件、php-config、run-tests.php、Composer、sockets 和安装脚本所需工具，且不预加载 phptars。本次使用 PHP 8.2。
 - 另行验证了 Framework 的全量 Release 构建，启用 MySQL，关闭 SSL 和 GZIP。Java 的 `:interop:test` 独立通过 16 对互调，Rust 平台服务测试 8 项通过，Go Push 测试通过。Linux ARM64 容器中验证了编译器镜像和 C/C++ 的三种 char 模式。
-- Android 仅使用 JVM 和 TarsJava 流适配验证字节一致性。C# 只检查生成结果。未覆盖 Android 真机、C# 执行、Windows 原生构建、其他 CPU 架构全量构建、数据库部署或线上升级。通过本轮检查不能推断所有第三方业务工程均兼容。
+
+## 平台补充验收
+
+以下结果使用同一批 v1.0.0 发布资产。命令均从根目录执行，Unix 示例沿用上文的 `TARSC_ASSETS`。发行包检查需要锁文件列出的全部 ZIP。
+
+### Linux x86_64
+
+在 Apple Silicon 上通过 Docker 的 linux/amd64 环境运行 Ubuntu 22.04，CMake 识别的目标处理器为 x86_64。使用 Linux 版发布程序完成安装、离线解析、并发安装、摘要拒绝、9 个旧命令入口、生成及卸载。C/C++ 默认、signed char、unsigned char 三种模式均通过。编译 TarsCpp Release 并移动安装目录后，带空格路径的客户端和服务端编译链接、IDL 修改后再生成和无修改增量构建均通过。
+
+```sh
+./scripts/test-compat.sh linux-x86_64
+```
+
+本轮使用断网容器。通过 `TARS_GTEST_ARCHIVE` 指定已缓存的 `gtest.fixed-1.10.0.tar.gz`，由 CMake 校验。此组使用默认指针模式，关闭 SSL、GZIP 和 MySQL。
+
+### Android
+
+在临时 Android 14 API 34 ARM64 模拟器上运行。Gradle 构建本分支的 tars-codec 和 tars-android，使用 `--android_out=client` 生成代理，经 javac、D8 编译后用 adb 在 ART 上执行。Android 客户端向 C++、Go、Rust、Java 服务端分别发起普通调用和 Push 测试，4/4 通过。包含原有四语言客户端的矩阵合计 20/20。另用 TarsJava 流适配旧版 tars2android 模型，JVM 编解码字节与 C 一致。
+
+```sh
+# 选择已启动的 Android Studio 模拟器，客户端通过 10.0.2.2 访问宿主机服务。
+export TARS_ANDROID_SERIAL=emulator-5584
+export ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/34.0.0:$PATH"
+./scripts/test-compat.sh android
+```
+
+此组需要前述 C++、Go、Java 和 Rust 构建环境。模拟器序列号按 `adb devices` 调整。未覆盖 Android 实体机、APK 安装和 Android 服务端。
+
+### C#
+
+本轮使用 Mono 6.13 和 Roslyn。原生生成代码已实际编译、执行编解码和本地分发，额外示例可编译成 DLL。旧命令模式生成的代码与仓库 Tup.Tars 运行库共同编译，通过常量默认值、旧 LIST 字节数据读取和 SIMPLE_LIST 写回检查。C#、Tup.Tars 与 C 输出字节完全一致。此组不依赖 Apple 工具链。
+
+```sh
+# PATH 提供 mono 和 csc。若只提供 csc.exe，可设置 CSC_EXE 为其绝对路径。
+./scripts/test-compat.sh csharp
+```
+
+未覆盖远程 C# RPC、Windows .NET CLR 或 Unity IL2CPP。
+
+### Windows
+
+本地核对了 x64 和 ARM64 两个 ZIP 的 SHA-256、唯一文件名、可执行文件摘要和 PE 架构。损坏的 ZIP 被拒绝。9 个 SDK 入口的安装脚本与被测 PowerShell 脚本一致，锁文件与发布锁一致。
+
+本轮还在 QEMU x86_64 Linux 虚拟机中的 Wine 10 上执行了校验过的 Windows x64 发布程序。检查了版本命令、带空格的输出目录、C# 原生及旧命令生成、Android 旧命令生成。`tars2cpp.exe` 和 `tarsc.exe --compat=tars2cpp` 为同一份 Sample.tars 生成的头文件 SHA-256 相同。此项仅验证 x64 命令行兼容性，未在 Wine 中执行 Windows 安装器。
+
+原生执行证据来自 v1.0.0 标签 `11337a6` 的既有 [Windows Server 2025 x64 作业](https://github.com/TarsCloud/protoc/actions/runs/49742913431/job/153236710004) 和 [Windows 11 ARM64 作业](https://github.com/TarsCloud/protoc/actions/runs/49742913431/job/153236709999)。两者均通过发行包及 PowerShell 安装脚本测试，包括缓存、完整性、旧命令、生成和卸载。该次工作流失败的是后续 Homebrew 推送步骤。核对过当前分支与标签的编译器源码、安装脚本及这两项测试，内容无差异。
+
+```powershell
+# 在对应架构的 Windows 主机执行，使用 Python 3.12。
+python scripts/compat/windows.py C:\Tars\assets
+```
+
+在其他系统可以显式指定 `python3 scripts/compat/windows.py "$TARSC_ASSETS" --packages-only`。未指定此参数时，非 Windows 主机会返回非零状态。以上记录不覆盖当前分支的 Windows MSVC 全量构建、WinGet 在线安装或新提交的 Windows 原生复跑。

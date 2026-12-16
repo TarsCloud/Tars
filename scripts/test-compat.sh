@@ -3,11 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 usage() {
-    echo 'Usage: scripts/test-compat.sh install|cpp|java|go|rust|python|nodejs|php|framework|tup|legacy|interop|all [release-assets]'
+    echo 'Usage: scripts/test-compat.sh install|cpp|java|go|rust|python|nodejs|php|framework|tup|legacy|interop|android|csharp|linux-x86_64|all [release-assets]'
 }
 case ${1:-} in
     all) groups="install cpp java go rust python nodejs php framework tup legacy interop" ;;
-    install|cpp|java|go|rust|python|nodejs|php|framework|tup|legacy|interop) groups=$1 ;;
+    install|cpp|java|go|rust|python|nodejs|php|framework|tup|legacy|interop|android|csharp|linux-x86_64) groups=$1 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
 esac
@@ -52,6 +52,11 @@ old_cpp() {
 current_cpp() {
     if [ ! -f "$TARSCPP_DIR/.ready" ]; then
         cpp_source current
+        if [ -n "${TARS_GTEST_ARCHIVE:-}" ]; then
+            # CMake verifies the same pinned digest as for a network download.
+            mkdir -p "$TARSCPP_DIR/download"
+            cp "$TARS_GTEST_ARCHIVE" "$TARSCPP_DIR/download/gtest.fixed-1.10.0.tar.gz"
+        fi
         cmake -S "$TARSCPP_DIR" -B "$TARSCPP_DIR/build" "${common[@]}"
         cmake --build "$TARSCPP_DIR/build" --parallel "$jobs"
         touch "$TARSCPP_DIR/.ready"
@@ -103,6 +108,15 @@ verify() {
     export TARSC_EXECUTABLE TARSC_OFFLINE=1 P7_MIXED=1
     "$TARSC_EXECUTABLE" --version
     case "$1" in
+        linux-x86_64)
+            [ "$(uname -sm)" = "Linux x86_64" ] || { echo "Requires Linux x86_64" >&2; return 1; }
+            EXPECTED_HOST=linux-amd64 python3 "$tests/test_distribution.py" "$assets"
+            python3 "$tests/test_bootstrap.py" "$assets"
+            bash scripts/compat/bytes.sh
+            current_cpp
+            sdk OFF ;;
+        csharp)
+            bash "$tests/p6/run.sh" cs-tup ;;
         cpp)
             current_cpp
             old_cpp
@@ -165,12 +179,23 @@ verify() {
             LEGACY_BIN="$TARSCPP_DIR/build/bin" bash "$tests/p6/run.sh" legacy
             LEGACY_TARS2C="$old/build/bin/tars2c" bash "$tests/p6/c-codec.sh"
             python3 -u scripts/compat/cpp_legacy.py "$old" "$TARSCPP_DIR" ;;
-        interop)
+        interop|android)
+            local options=(--push)
+            if [ "$1" = android ]; then
+                : "${TARS_ANDROID_SERIAL:?Select an Android emulator}"
+                : "${ANDROID_JAR:?Set the path to android.jar}"
+                adb -s "$TARS_ANDROID_SERIAL" shell getprop sys.boot_completed | tr -d '\r' | grep -qx 1
+                options+=(--android)
+            fi
             current_cpp
             java_runtime
             for repo in protoc go rust; do extract "$repo" HEAD "$work/current/$repo"; done
-            (cd "$work/current/protoc" && bash build.sh test-codec --langs=cpp,go,java,rust)
-            bash "$work/current/protoc/test/interop/run_4x4.sh" --push ;;
+            if [ "$1" = android ]; then
+                (cd "$TARSJAVA_DIR" && ./gradlew --offline :tars-codec:jar :tars-android:jar)
+            else
+                (cd "$work/current/protoc" && bash build.sh test-codec --langs=cpp,go,java,rust)
+            fi
+            bash "$work/current/protoc/test/interop/run_4x4.sh" "${options[@]}" ;;
     esac
 }
 {
