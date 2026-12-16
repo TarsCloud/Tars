@@ -188,6 +188,16 @@ TarsCpp `a2e313e` 的同一份 Windows x64 程序在 9 个隔离环境中分 65 
 
 沿用上文的缩减负载配置，染色测试保留默认处理线程数。首轮与最终记录分别位于本地 `cpp/build/unit-results/20261216-wine-full-d21f9f7/` 和 `cpp/build/unit-results/20261216-wine-full-a2e313e/`。`results.tsv` 按批次和组名关联 `xml/`，`attempts.tsv` 记录进程退出码，`logs/` 保留实际运行参数和完整输出。
 
+#### 2026-12-16 Wine 默认负载 RPC 复测
+
+TarsCpp `13d1d3e` 在同一份 MinGW x64 测试程序上通过全部 114 项 RPC 测试。Wine 10（Linux x86_64 隔离虚拟机）执行 53 项，Wine 11（macOS）串行执行 61 项。63 个进程均正常退出，XML 中无失败或跳过。SHA-256 为 `f6f1da510cc36ec34e011c73144cefc283a7ccabb9c5c5059b7975ae3e7d8971`。
+
+本轮未设置 `TARS_TEST_RPC_COUNT`，未修改 `hello.conf`。常规负载为 1000 次，`testCommunicator` 为 10000 次，异步 UDP 保留专用的 100 次。连接超时用例单独使用丢包环境。其余本地服务使用回环网络。每个批次均检查程序、配置文件哈希和注册清单。
+
+初次运行时部分异步请求在建连阶段超时。测试辅助方法 `checkASync` 现在与 `checkSync` 一样，在提交请求前执行一次 `tars_ping()`。这会预先建立连接，保留原业务请求量和超时阈值。异步 HTTP 异常回调会报告测试失败并完成计数，避免等待线程永久阻塞。两项修改只涉及测试代码。
+
+本地记录位于 `cpp/build/unit-results/20261216-wine-rpc-default-13d1d3e/`。`results.tsv` 对应各组 XML，`attempts.tsv` 对应退出码，`logs/` 保存参数和原始记录。批次 `ph`、`pi` 使用 Wine 11，其余使用 Wine 10。`initial/` 留存修复前与中间版本的测试记录，含超时、内存不足和切换执行环境时中止的批次，均不参与最终统计。
+
 ### Windows 离线验证包
 
 ```sh
