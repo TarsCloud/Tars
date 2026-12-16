@@ -162,6 +162,24 @@ work=$(mktemp -d)
 
 本地记录保存在 `cpp/build/unit-results/20261216-wine-rpc/`，不纳入版本控制。`results.tsv` 可按批次和组名对应 XML，`attempts.tsv` 和 `logs/` 保留调试与重试记录。
 
+#### Wine 退出问题专项复测
+
+TarsCpp `d21f9f7` 修正了测试回调中的计数器生命周期问题。回调在完成断言后才报告完成，避免测试线程离开作用域后回调仍读取栈上的计数器。此前退出码 5 的现场没有调用栈，无法确认是否只由该竞态引起。
+
+染色测试超时的线程栈显示，退出线程在 `TarsLoggerThread::terminate` 中等待日志锁，后台线程在 `RemoteTimeWriteT::sync2remote` 中等待远程调用。原测试并未为每个用例启动模拟日志服务。修复后每项测试都先启动模拟服务，结束时依次刷新本地、远程队列，再停止模拟服务。仅调整测试进程末尾的关闭顺序仍有 2/10 次超时。
+
+在上述构建目录中可单独复测，保留 `hello.conf` 默认线程数。每次独立启动都检查进程退出码，避免仅凭 GoogleTest 输出判断成功。
+
+```sh
+set -e
+for i in $(seq 1 20); do
+  timeout -k 5 60 wine ./rpc.exe --gtest_filter='HelloTest.Dyeing*' --gtest_output="xml:dye-$i.xml"
+done
+TARS_TEST_RPC_COUNT=1000 timeout -k 5 240 wine ./rpc.exe --gtest_filter=HelloTest.winServerAsync --gtest_repeat=3 --gtest_output=xml:win-async.xml
+```
+
+专项验证使用不带诊断代码的 `rpc.exe`，SHA-256 为 `436d34ea57108dfe5c32fab0836a58bdf251b042cc5785969f2092c9aa409849`。4 个独立 Wine 环境各串行启动 5 次染色组，20 次均通过。另有单项重复与混合组复测。合计每个染色用例 29 次，`winServerAsync` 27 次，其中 3 次使用默认请求量，其他轮次设置 `TARS_TEST_RPC_COUNT=3`。本地明细在 `cpp/build/unit-results/20261216-wine-exit/`。本轮只复测相关用例。
+
 ### Windows 离线验证包
 
 ```sh
