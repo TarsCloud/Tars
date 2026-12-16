@@ -13,3 +13,15 @@ verify_compat() (
         exit 1
     }
 )
+
+# Prefer the matching local candidate when dist also contains an older build.
+tarsc_local_assets() {
+    local lock
+    for lock in protoc/dist/tarsc.lock protoc/dist/v*/tarsc.lock; do
+        if [[ -f "$lock" ]] && cmp -s cpp/tarsc.lock "$lock"; then
+            printf '%s\n' "${lock%/*}"
+            return
+        fi
+    done
+    printf '%s\n' protoc/dist
+}

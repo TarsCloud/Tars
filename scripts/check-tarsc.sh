@@ -3,14 +3,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/tarsc-compat.sh
-dist=${1:-protoc/dist}
+dist=${1:-$(tarsc_local_assets)}
 verify_compat "$dist"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export TARSC_OFFLINE=1 TARSC_CACHE_DIR="$tmp/cache" GOPROXY=off GOWORK=off
 unset TARSC_EXECUTABLE TARSC_BIN
 source scripts/tarsc-projects.sh
-for path in protoc/compat/cpp/{tars2python,tars2php,tars2android,tars2c,tars2cs,tars2oc} java/tools/{protoc,tarsc-bin} rust/protoc go/tars/tools/tars2go/{ast,gencode,lexer,options,parse,token,utils,version} \
+for path in protoc/compat/cpp/{tarsparse,tarsgrammar,tars2case,tars2python,tars2php,tars2android,tars2c,tars2cs,tars2oc} java/tools/{protoc,tarsc-bin} rust/protoc go/tars/tools/tars2go/{ast,gencode,lexer,options,parse,token,utils,version} \
     {cpp,framework/tarscpp,python/tarscpp}/tools/{tars2cpp,tars2node,tarsmerge,tars2c,tars2cs,tars2oc,tars2android,tars2python,tars2php,tars2case,pb2tarscpp,tarsparse,tarsgrammar} python/src/tars2python/{main.cpp,tars2python.cpp,tars2python.h}; do
     [[ ! -e "$path" ]] || { echo "Retired implementation found at $path" >&2; exit 1; }
 done

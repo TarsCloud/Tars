@@ -12,7 +12,8 @@ case ${1:-} in
     *) usage >&2; exit 2 ;;
 esac
 [ "$#" -le 2 ] || { usage >&2; exit 2; }
-assets=${2:-${TARSC_ASSETS:-protoc/dist}}
+source scripts/tarsc-compat.sh
+assets=${2:-${TARSC_ASSETS:-$(tarsc_local_assets)}}
 if [ -d "$assets" ]; then assets=$(cd "$assets" && pwd); fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/tars-compat.XXXXXXXX")
 echo "Results: $work"
@@ -20,6 +21,7 @@ export GOWORK=off TARSC_REFERENCE_ROOT="$PWD" PYTHONDONTWRITEBYTECODE=1
 unset PYTHONOPTIMIZE
 jobs=${JOBS:-4}
 tests=protoc/test/compat
+current_flags=(-DCMAKE_DISABLE_FIND_PACKAGE_FLEX=ON -DCMAKE_DISABLE_FIND_PACKAGE_BISON=ON)
 common=(-DONLY_LIB=ON -DTARS_SSL=OFF -DTARS_MYSQL=OFF -DTARS_GZIP=OFF -DCMAKE_BUILD_TYPE=Release)
 export TARSCPP_DIR="$work/current/cpp"
 unset TARSCPP_INSTALL
@@ -40,24 +42,23 @@ cpp_source() {
         fi
         extract "$repo" "$rev" "$work/$1/$repo"
     done
+    if [ -n "${TARS_GTEST_ARCHIVE:-}" ]; then
+        mkdir -p "$work/$1/cpp/download"
+        cp "$TARS_GTEST_ARCHIVE" "$work/$1/cpp/download/gtest.fixed-1.10.0.tar.gz"
+    fi
 }
 old_cpp() {
     if [ ! -f "$old/.ready" ]; then
         cpp_source old
         cmake -S "$old" -B "$old/build" "${common[@]}"
-        cmake --build "$old/build" --parallel "$jobs" --target tarsservant tars2cpp tars2c tars2node
+        cmake --build "$old/build" --parallel "$jobs" --target tarsservant tars2cpp tars2c tars2node tars2case
         touch "$old/.ready"
     fi
 }
 current_cpp() {
     if [ ! -f "$TARSCPP_DIR/.ready" ]; then
         cpp_source current
-        if [ -n "${TARS_GTEST_ARCHIVE:-}" ]; then
-            # CMake verifies the same pinned digest as for a network download.
-            mkdir -p "$TARSCPP_DIR/download"
-            cp "$TARS_GTEST_ARCHIVE" "$TARSCPP_DIR/download/gtest.fixed-1.10.0.tar.gz"
-        fi
-        cmake -S "$TARSCPP_DIR" -B "$TARSCPP_DIR/build" "${common[@]}"
+        cmake -S "$TARSCPP_DIR" -B "$TARSCPP_DIR/build" "${common[@]}" "${current_flags[@]}"
         cmake --build "$TARSCPP_DIR/build" --parallel "$jobs"
         touch "$TARSCPP_DIR/.ready"
     fi
@@ -67,13 +68,21 @@ sdk() {
     if [ "$1" = ON ]; then
         cpp_source shared
         build="$work/shared/cpp/build"
-        cmake -S "$work/shared/cpp" -B "$build" "${common[@]}" -DTARS_STD_SHARED_PTR=ON
+        cmake -S "$work/shared/cpp" -B "$build" "${common[@]}" "${current_flags[@]}" -DTARS_STD_SHARED_PTR=ON
         cmake --build "$build" --parallel "$jobs"
     fi
     local dest="$work/stage-$1"
     DESTDIR="$dest" cmake --install "$build"
-    TARSCPP_INSTALL="$dest$(sed -n 's/^CMAKE_INSTALL_PREFIX:[^=]*=//p' "$build/CMakeCache.txt")" \
-        bash "$tests/test_cpp_sdk.sh"
+    if [ -n "$(find "$dest" -iname '*tarsparse*' -print -quit)" ]; then
+        echo "Unexpected parser library or headers installed" >&2
+        return 1
+    fi
+    local prefix
+    prefix="$dest$(sed -n 's/^CMAKE_INSTALL_PREFIX:[^=]*=//p' "$build/CMakeCache.txt")"
+    cmp "$prefix/tools/tars2case" "$TARSC_EXECUTABLE"
+    "$prefix/tools/tars2case" --web --dir="$dest/cases" "$tests/p6/Sample.tars"
+    test -s "$dest/cases/Echo.json"
+    TARSCPP_INSTALL="$prefix" bash "$tests/test_cpp_sdk.sh"
 }
 java_runtime() {
     export TARSJAVA_DIR="$work/current/java"
@@ -176,6 +185,7 @@ verify() {
         legacy)
             current_cpp
             old_cpp
+            bash "$tests/p6/compare.sh" "$old/build/bin" "$TARSCPP_DIR/build/bin"
             LEGACY_BIN="$TARSCPP_DIR/build/bin" bash "$tests/p6/run.sh" legacy
             LEGACY_TARS2C="$old/build/bin/tars2c" bash "$tests/p6/c-codec.sh"
             python3 -u scripts/compat/cpp_legacy.py "$old" "$TARSCPP_DIR" ;;

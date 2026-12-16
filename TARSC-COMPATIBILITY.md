@@ -1,4 +1,47 @@
-# tarsc v1.0.0 开发者兼容性验收
+# tarsc 开发者兼容性验收
+
+## 2026-12-16 本地 1.1.0-dev 候选版
+
+分支 `codex/tarsc-v1`。九处工具锁已统一到候选版。正式版 v1.0.0 没有 `tars2case`，也不匹配这些锁。候选包未发布，未提交二进制文件。当前工作区的离线包在 `protoc/dist/v1.1.0-dev`，安装脚本按摘要校验后放入用户缓存。
+
+```sh
+sh scripts/install-tarsc.sh --assets protoc/dist/v1.1.0-dev
+compiler=$(sh scripts/install-tarsc.sh --resolve)
+"$compiler" case --web protoc/test/compat/p6/Sample.tars
+./scripts/test-compat.sh install
+```
+
+- TarsCpp 原有 CMake 目标和 SDK 的 `tools/tars2case` 继续可用。Framework 部署目录也保留同名可执行文件。命令行支持 `tarsc case` 和 `tarsc --compat=tars2case`。普通用例和 JSON 模式省略 `--dir` 时写当前目录，Web 模式省略时写标准输出。`--out` 只接受 Web 文件的基本名。
+- 新构建和安装目录不再需要 Bison、Flex、libtarsparse 或其头文件。外部 Makefile 需移除 `-ltarsparse`。直接调用解析器 API 的项目要先迁移或暂时保留旧 SDK。升级请使用干净的构建和安装目录，旧安装中的文件不会自动删除。
+- 只有开启 `TARS_PROTOBUF` 时才解包 C++ 插件源码。回归脚本中涉及历史 TarsCpp 的测试仍会单独构建旧解析器。日常构建只使用锁定的宿主机工具。
+
+### 验证范围
+
+`scripts/test-compat.sh all` 的 12 组通过。新旧编译器和 SDK 组成的四种客户端与四种服务端交叉调用通过 16/16，覆盖同步、异步、同步 TUP 和异步 TUP。C++、Go、Java、Rust 互通通过 16/16。
+
+- macOS ARM64 在禁用 CMake 查找并拦截 bison、flex、yacc、lex 的环境中完成 TarsCpp 静态库、动态库、Framework 和 Python wheel 构建。安装和搬移后编译客户端、服务端并验证增量构建。Linux x86_64 容器也通过 SDK 搬移检查。
+- 本地收集的 48 个输入均能用新版处理。旧版拒绝了 23 个输入，涉及保留前缀及枚举默认值。其余 25 个中有 2 个没有用例输出，23 个共生成 158 个可比较文件。普通模式逐字节一致，JSON 和 Web 按解析后的内容一致。可用 `protoc/test/compat/p6/compare.sh OLD_BIN NEW_BIN` 复测仓库中的固定样例。
+- Linux x86_64 与 ARM64 生成的 Cases.tars 三种格式逐字节相同。Linux ARM64 独立编译了可选插件，用 Protobuf 3.21 一次生成两个服务头文件。TarsCpp 开启 `TARS_PROTOBUF` 后配置和目标检查通过，未编译其内嵌的 Protobuf 3.11.3。
+- C# 使用 Mono。Android 14 API 34 ARM64 模拟器参与的跨语言互通矩阵通过 20/20。Windows x64 和 ARM64 验证 ZIP、程序摘要与 PE 架构，本轮未运行原生 Windows 测试。
+
+### 从本地提交复现候选包
+
+使用 Go 1.25.6，在 Tars 根目录执行。锁固定编译器的提交和构建时间。单独打包的可选插件含后续的 Protobuf 响应修复，不改变编译器摘要。
+
+```sh
+set -e
+tmp=$(mktemp -d)
+git clone --no-local --no-checkout ./protoc "$tmp/src"
+git -C "$tmp/src" checkout --detach 89c7da16cb7df129bfa825471bdb4d74574a4875
+(cd "$tmp/src" && TARSC_VERSION=1.1.0-dev TARSC_BUILD_DATE=2026-12-16T09:27:11Z bash build.sh "$tmp/dist")
+(cd protoc && go run ./cmd/package --compat-only "$tmp/dist")
+cmp cpp/tarsc.lock "$tmp/dist/tarsc.lock"
+cmp cpp/tools/tarsc-compat.sha256 "$tmp/dist/tarsc-compat.sha256"
+sh scripts/install-tarsc.sh --assets "$tmp/dist"
+```
+
+## v1.0.0 历史验收记录
+
 
 2026-12-16，本地分支 `codex/tarsc-v1`。使用已发布的 v1.0.0 编译器，版本信息中的源码提交为 `11337a6`。本轮未修改发布包、标签或远程分支。
 
