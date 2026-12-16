@@ -54,6 +54,7 @@ In addition, each component will have its own version. When there is a version d
 
 Directory         |Features
 ------------------|----------------
+[protoc](protoc/README.md) | Install the shared compiler with `sh scripts/install-tarsc.sh` or `.\scripts\install-tarsc.ps1` on Windows. [Installation guide](protoc/docs/release.md) · [Examples](docs_en/dev/tarsc.md) · [Migration and rollback](docs_en/dev/tarsc-migration.md)
 framework         |Source code implementation of C++ language framework basic service
 cpp               |C++ language framework rpc source code implementation
 java              |java language framework rpc source code implementation
