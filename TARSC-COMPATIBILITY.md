@@ -125,6 +125,43 @@ TarsCpp `985cb15` 的 17 个套件共 139 项，在默认顺序和随机顺序�
 
 Wine 的 PDH CPU 计数器返回了无效的非正规浮点值。已检查该场景按接口约定返回 `-1`，真实 CPU 使用率仍需在 Windows 主机验证。编译时仍有旧式 `register`、弃用的 `std::iterator` 和 `INVALID_SOCKET` 转为 `int` 的警告。
 
+### Wine 下的 TarsCpp RPC 回归测试
+
+在 Linux x86_64 的 Wine 10 环境中使用 MinGW-w64 GCC 12 POSIX 线程版、GoogleTest 1.10.0 和 OpenSSL 1.1.1l。先用本地 TarsCpp 的 CMake 目标 `unit-test` 生成协议头文件，包括 `servant/servant/*F.h` 和 `unit-test/server/{Hello,Push}.h`。使用全新的构建目录。测试会在当前目录创建或删除测试配置文件。
+
+```sh
+set -e
+root=$PWD
+work=$(mktemp -d)
+# OPENSSL_SRC 指向独立解压的 OpenSSL 源码目录，GTEST_SRC 见上文
+(
+  cd "$OPENSSL_SRC"
+  perl Configure mingw64 --cross-compile-prefix=x86_64-w64-mingw32- no-shared no-tests no-asm
+  make -j4 build_libs
+)
+(
+  cd "$work"
+  bash "$root/scripts/compat/build-wine-rpc.sh" "$root/cpp" "$GTEST_SRC" "$OPENSSL_SRC"
+  export WINEPREFIX="$work/prefix"
+  wineboot -u
+  wine ./rpc.exe --gtest_list_tests
+  wine ./rpc.exe --gtest_filter='-HelloTest.*' --gtest_output=xml:util.xml
+  TARS_TEST_RPC_COUNT=3 wine ./rpc.exe --gtest_filter='HelloTest.*' --gtest_output=xml:rpc.xml
+)
+```
+
+`TARS_TEST_RPC_COUNT` 可选范围为 2 至 1000。未设置时沿用 1000 次循环，通信器反复创建销毁测试默认 10000 次。单独写死次数的场景仍按原值执行，例如异步线程退出测试发送 10000 个请求。可用 `--gtest_filter` 分组，独立保存每组 XML。多个进程使用相同的固定端口，需串行运行或使用独立虚拟机。外部 HTTP 测试需要联网，`proxyConnectionTimeout` 需要能够丢弃连接请求的隔离网络，立即返回拒绝连接会改变测试条件。
+
+2026-12-16 的分批记录按套件和用例名去重，只有进程返回 0 且 XML 记录执行完成的用例才计入。共 392 项取得通过记录，其中 114 项为 RPC，278 项为其他测试。最终统计仅采用 TarsCpp `8cf93be` 同一份 `rpc.exe` 的分组结果，SHA-256 为 `76a148b4d0efb54938cfd770a0f94631b9fb9cabcf8162e4f93f8261dd4d1561`。QEMU 下部分 RPC 组将测试副本 `unit-test/server/hello.conf` 中的 5 个处理线程缩为 1 个，保留四种服务模式。仓库配置和默认循环数保持原值。MinGW 下协程调度器、RPC 上下文、收包队列和对象池使用 Windows FLS 托管存储和析构，避免退出线程时访问已释放的模拟 TLS。其他编译器沿用 C++ 的线程局部存储。
+
+与 macOS 的 395 项列表相比，MinGW 构建未启用 MySQL，缺少两个 MySQL 用例和两个依赖 POSIX socketpair 的分段发送用例，新增 Windows 磁盘查询测试。Windows 下 `winServerFdLeak` 会运行重启流程，文件描述符数量断言只在 Linux 生效。Wine 结果不能覆盖原生 Windows、MSVC 或默认压力规模。模拟器负载高时，5 秒连接超时用例曾超过 5050 毫秒上限，隔离网络下保持原阈值连续复测 5 次通过。
+
+复测时保留 `HelloAdapter` 的默认 5 个处理线程。`testDyeing` 要同步回调同一服务，单线程配置会阻塞。一次 `winServerAsync` 异常退出（退出码 5），随后同一程序整组通过，单项连续 4 次通过，缩减线程数后整组连续 2 次通过。未定位这次异常退出的根因。macOS 对相关用例另做了 84 项回归，全部通过。
+
+在上述全量分组验证后，`c9776bd` 只修改了 `test_dyeing.cpp`，按调用前后的差值断言每个日志文件恰好新增 4 行，避免重复执行时统计旧记录。该增量构建仅复测 3 项染色测试，Wine 和 macOS 各自同进程连续 5 轮通过。在同一个 Wine 环境再次启动进程时，原构建和增量构建各有一次打印通过并写出 XML 后仍未退出，最终超时（退出码 124）。两次均未计入通过记录，退出卡住的原因仍待定位。
+
+本地记录保存在 `cpp/build/unit-results/20261216-wine-rpc/`，不纳入版本控制。`results.tsv` 可按批次和组名对应 XML，`attempts.tsv` 和 `logs/` 保留调试与重试记录。
+
 ### Windows 离线验证包
 
 ```sh
