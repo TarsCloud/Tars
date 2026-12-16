@@ -21,8 +21,41 @@ compiler=$(sh scripts/install-tarsc.sh --resolve)
 
 - macOS ARM64 在禁用 CMake 查找并拦截 bison、flex、yacc、lex 的环境中完成 TarsCpp 静态库、动态库、Framework 和 Python wheel 构建。安装和搬移后编译客户端、服务端并验证增量构建。Linux x86_64 容器也通过 SDK 搬移检查。
 - 本地收集的 48 个输入均能用新版处理。旧版拒绝了 23 个输入，涉及保留前缀及枚举默认值。其余 25 个中有 2 个没有用例输出，23 个共生成 158 个可比较文件。普通模式逐字节一致，JSON 和 Web 按解析后的内容一致。可用 `protoc/test/compat/p6/compare.sh OLD_BIN NEW_BIN` 复测仓库中的固定样例。
-- Linux x86_64 与 ARM64 生成的 Cases.tars 三种格式逐字节相同。Linux ARM64 独立编译了可选插件，用 Protobuf 3.21 一次生成两个服务头文件。TarsCpp 开启 `TARS_PROTOBUF` 后配置和目标检查通过，未编译其内嵌的 Protobuf 3.11.3。
+- Linux x86_64 与 ARM64 生成的 Cases.tars 三种格式逐字节相同。Linux ARM64 独立编译了可选插件，用 Protobuf 3.21 一次生成两个服务头文件。macOS ARM64 还通过了下述内嵌 Protobuf 3.11.3 全量构建和运行测试。
 - C# 使用 Mono。Android 14 API 34 ARM64 模拟器参与的跨语言互通矩阵通过 20/20。Windows x64 和 ARM64 验证 ZIP、程序摘要与 PE 架构，本轮未运行原生 Windows 测试。
+
+### 内嵌 Protobuf 3.11.3
+
+在干净的 TarsCpp 检出目录上用 CMake 3.31 构建。TarsCpp 会在源码目录中生成部分示例文件，下面用临时导出隔离。脚本假设已安装锁定的 tarsc。
+
+```sh
+set -e
+work=$(mktemp -d)
+mkdir -p "$work/src/servant/protocol"
+git -C cpp archive HEAD | tar xf - -C "$work/src"
+git -C cpp/servant/protocol archive HEAD | tar xf - -C "$work/src/servant/protocol"
+cmake -S "$work/src" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DONLY_LIB=OFF \
+  -DTARS_PROTOBUF=ON -DTARS_HTTP2=ON -DTARS_SSL=OFF -DTARS_MYSQL=OFF -DTARS_GZIP=OFF \
+  -DCMAKE_DISABLE_FIND_PACKAGE_BISON=ON -DCMAKE_DISABLE_FIND_PACKAGE_FLEX=ON
+cmake --build "$work/build" --parallel 8
+cmake --install "$work/build" --prefix "$work/SDK with spaces"
+python3 scripts/compat/protobuf.py "$work/build" "$work/SDK with spaces"
+```
+
+已构建 Protobuf、nghttp2、TarsCpp 库、工具、示例及单元测试目标。未执行完整单元测试集。安装后保留 protoc 执行权限和已有头文件，不再清空原安装前缀的 include 目录。在 DESTDIR 暂存目录和带空格的独立安装前缀均通过以下检查。
+
+- 安装后的 protoc 报告 libprotoc 3.11.3。使用安装后的 pb2tarscpp 一次生成两个服务的头文件，编译链接 SDK 并执行消息序列化、反序列化与服务方法。
+- 使用仓库 GrpcServer 和 GrpcClient 在回环地址分别发起两次同步和两次异步调用。同步检查返回内容，异步检查完成计数。
+
+### Windows 离线验证包
+
+```sh
+python3 -B scripts/compat/package-windows.py protoc/dist/v1.1.0-dev tarsc-windows-check.zip
+```
+
+打包程序要求输出文件不存在。包内包含七个平台的锁定 ZIP，用于完整 SDK 测试。解压到可写的 NTFS 目录，双击 `verify.cmd`，或在命令行运行 `verify.cmd --ci`。检查 `result.log` 的最终 PASS 和平台名。基础验证使用 Windows PowerShell 5.1，无需 Python。可选完整测试见包内 README.txt。
+
+本机仅完成包内容和摘要检查、macOS 解压回归及 PowerShell 7.4 语法检查。另在 Linux x86_64 上用 Linux 版工具替代 Windows 安装和可执行文件，验证了三种入口的 21 项文件比对、C++ 头文件生成与卸载。Windows x64 和 ARM64 原生执行均待对应主机验证。
 
 ### 从本地提交复现候选包
 
