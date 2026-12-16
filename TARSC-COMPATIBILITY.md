@@ -1,11 +1,11 @@
 # tarsc 开发者兼容性验收
 
-## 2026-12-16 本地 1.1.0-dev 候选版
+## 2026-12-16 本地 1.1.0-dev.2 候选版
 
-分支 `codex/tarsc-v1`。九处工具锁已统一到候选版。正式版 v1.0.0 没有 `tars2case`，也不匹配这些锁。候选包未发布，未提交二进制文件。当前工作区的离线包在 `protoc/dist/v1.1.0-dev`，安装脚本按摘要校验后放入用户缓存。
+分支 `codex/tarsc-v1`。九处工具锁已统一到候选版。正式版 v1.0.0 没有 `tars2case`，也不匹配这些锁。候选包未发布，未提交二进制文件。当前工作区的离线包在 `protoc/dist/v1.1.0-dev.2`，安装脚本按摘要校验后放入用户缓存。
 
 ```sh
-sh scripts/install-tarsc.sh --assets protoc/dist/v1.1.0-dev
+sh scripts/install-tarsc.sh --assets protoc/dist/v1.1.0-dev.2
 compiler=$(sh scripts/install-tarsc.sh --resolve)
 "$compiler" case --web protoc/test/compat/p6/Sample.tars
 ./scripts/test-compat.sh install
@@ -17,7 +17,7 @@ compiler=$(sh scripts/install-tarsc.sh --resolve)
 
 ### 验证范围
 
-`scripts/test-compat.sh all` 的 12 组通过。新旧编译器和 SDK 组成的四种客户端与四种服务端交叉调用通过 16/16，覆盖同步、异步、同步 TUP 和异步 TUP。C++、Go、Java、Rust 互通通过 16/16。
+前一候选版 `1.1.0-dev` 的 `scripts/test-compat.sh all` 12 组通过。新旧编译器和 SDK 组成的四种客户端与四种服务端交叉调用通过 16/16，覆盖同步、异步、同步 TUP 和异步 TUP。C++、Go、Java、Rust 互通通过 16/16。
 
 - macOS ARM64 在禁用 CMake 查找并拦截 bison、flex、yacc、lex 的环境中完成 TarsCpp 静态库、动态库、Framework 和 Python wheel 构建。安装和搬移后编译客户端、服务端并验证增量构建。Linux x86_64 容器也通过 SDK 搬移检查。
 - 本地收集的 48 个输入均能用新版处理。旧版拒绝了 23 个输入，涉及保留前缀及枚举默认值。其余 25 个中有 2 个没有用例输出，23 个共生成 158 个可比较文件。普通模式逐字节一致，JSON 和 Web 按解析后的内容一致。可用 `protoc/test/compat/p6/compare.sh OLD_BIN NEW_BIN` 复测仓库中的固定样例。
@@ -42,32 +42,59 @@ cmake --install "$work/build" --prefix "$work/SDK with spaces"
 python3 scripts/compat/protobuf.py "$work/build" "$work/SDK with spaces"
 ```
 
-已构建 Protobuf、nghttp2、TarsCpp 库、工具、示例及单元测试目标。未执行完整单元测试集。安装后保留 protoc 执行权限和已有头文件，不再清空原安装前缀的 include 目录。在 DESTDIR 暂存目录和带空格的独立安装前缀均通过以下检查。
+已构建 Protobuf、nghttp2、TarsCpp 库、工具、示例及单元测试目标。完整单元测试使用下文单独开启 MySQL、SSL、GZIP 的配置。安装后保留 protoc 执行权限和已有头文件，不再清空原安装前缀的 include 目录。在 DESTDIR 暂存目录和带空格的独立安装前缀均通过以下检查。
 
 - 安装后的 protoc 报告 libprotoc 3.11.3。使用安装后的 pb2tarscpp 一次生成两个服务的头文件，编译链接 SDK 并执行消息序列化、反序列化与服务方法。
 - 使用仓库 GrpcServer 和 GrpcClient 在回环地址分别发起两次同步和两次异步调用。同步检查返回内容，异步检查完成计数。
 
+### TarsCpp 全量单元测试
+
+2026-12-16，TarsCpp `d5a6581`、protoc `f289ab1`，macOS ARM64 Release。全量执行耗时 18 分 15 秒，33 个套件的 395 项测试全部通过，含 114 项 HelloTest。将 XML 与 GoogleTest 注册清单逐项比对，395 项均为 run/completed，失败、错误、禁用、跳过均为 0。Linux ARM64 容器另跑了染色、Docker、目录、进程和串口 39 项，全部通过。新旧 C++ 客户端与服务端双向互通、两种智能指针模式的 SDK 搬移和增量构建均通过。
+
+本次恢复了 C++ 代理对 routekey 的传递，覆盖同步、异步、Promise 和协程调用。染色用例的两份日志各生成 4 条记录。目录扫描达到数量上限后仍释放剩余条目，POSIX 串口采用原始模式，保留二进制帧中的回车字节。
+
+以刚导出的源码为例，使用独立构建目录。请在空的临时工作目录运行测试程序，避免影响同名文件。测试使用固定端口，不能在同一主机并发运行多份。原有下载、远程 HTTPS 和连接超时用例依赖外部网络。
+
+```sh
+cmake -S "$work/src" -B "$work/unit" -DCMAKE_BUILD_TYPE=Release -DONLY_LIB=OFF \
+  -DTARS_PROTOBUF=ON -DTARS_HTTP2=ON -DTARS_SSL=ON -DTARS_MYSQL=ON -DTARS_GZIP=ON \
+  -DCMAKE_DISABLE_FIND_PACKAGE_BISON=ON -DCMAKE_DISABLE_FIND_PACKAGE_FLEX=ON
+cmake --build "$work/unit" --target unit-test --parallel 8
+(
+  set -e
+  mkdir "$work/results"
+  cd "$work/results"
+  export TARS_TEST_PASSWORD=$(openssl rand -hex 18)
+  db=$(MYSQL_PASSWORD="$TARS_TEST_PASSWORD" docker run -d --rm -p 127.0.0.1:33307:3306 \
+    -e MYSQL_RANDOM_ROOT_PASSWORD=yes -e MYSQL_DATABASE=tests -e MYSQL_USER=sdkcheck \
+    -e MYSQL_PASSWORD mysql:8.0)
+  trap 'docker stop "$db" >/dev/null' EXIT
+  "$work/unit/bin/unit-test" --gtest_output=xml:unit-test.xml
+)
+```
+
+MySQL 用例通过 `sdkcheck` 账号执行 SELECT 并校验结果。如果没有提供 `TARS_TEST_PASSWORD`，GoogleTest 会将数据库查询明确标为跳过。Docker 客户端用例使用本地模拟 API，无需访问宿主机 Docker 套接字或拉取业务镜像。macOS 和 Linux 的串口用例以伪终端收发数据，不访问物理串口。
+
 ### Windows 离线验证包
 
 ```sh
-python3 -B scripts/compat/package-windows.py protoc/dist/v1.1.0-dev tarsc-windows-check.zip
+python3 -B scripts/compat/package-windows.py protoc/dist/v1.1.0-dev.2 tarsc-windows-check.zip
 ```
 
 打包程序要求输出文件不存在。包内包含七个平台的锁定 ZIP，用于完整 SDK 测试。解压到可写的 NTFS 目录，双击 `verify.cmd`，或在命令行运行 `verify.cmd --ci`。检查 `result.log` 的最终 PASS 和平台名。基础验证使用 Windows PowerShell 5.1，无需 Python。可选完整测试见包内 README.txt。
 
-本机仅完成包内容和摘要检查、macOS 解压回归及 PowerShell 7.4 语法检查。另在 Linux x86_64 上用 Linux 版工具替代 Windows 安装和可执行文件，验证了三种入口的 21 项文件比对、C++ 头文件生成与卸载。Windows x64 和 ARM64 原生执行均待对应主机验证。
+本机已校验新版 ZIP 和程序摘要并在 macOS 解压运行分发及安装脚本测试。前一候选版的相同验证脚本还完成 PowerShell 7.4 语法检查。另在 Linux x86_64 上用 Linux 版工具替代 Windows 安装和可执行文件，验证了三种入口的 21 项文件比对、C++ 头文件生成与卸载。Windows x64 和 ARM64 原生执行均待对应主机验证。
 
 ### 从本地提交复现候选包
 
-使用 Go 1.25.6，在 Tars 根目录执行。锁固定编译器的提交和构建时间。单独打包的可选插件含后续的 Protobuf 响应修复，不改变编译器摘要。
+使用 Go 1.25.6，在 Tars 根目录执行。锁固定编译器的提交和构建时间。该提交包含可选 Protobuf 插件修复和 C++ 路由键传递修复。
 
 ```sh
 set -e
 tmp=$(mktemp -d)
 git clone --no-local --no-checkout ./protoc "$tmp/src"
-git -C "$tmp/src" checkout --detach 89c7da16cb7df129bfa825471bdb4d74574a4875
-(cd "$tmp/src" && TARSC_VERSION=1.1.0-dev TARSC_BUILD_DATE=2026-12-16T09:27:11Z bash build.sh "$tmp/dist")
-(cd protoc && go run ./cmd/package --compat-only "$tmp/dist")
+git -C "$tmp/src" checkout --detach f289ab1e562439d6fef2057fcb0d0a4e2fdb915a
+(cd "$tmp/src" && TARSC_VERSION=1.1.0-dev.2 TARSC_BUILD_DATE=2026-12-16T09:52:25Z bash build.sh "$tmp/dist")
 cmp cpp/tarsc.lock "$tmp/dist/tarsc.lock"
 cmp cpp/tools/tarsc-compat.sha256 "$tmp/dist/tarsc-compat.sha256"
 sh scripts/install-tarsc.sh --assets "$tmp/dist"
