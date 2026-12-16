@@ -49,9 +49,20 @@ python3 scripts/compat/protobuf.py "$work/build" "$work/SDK with spaces"
 
 ### TarsCpp 全量单元测试
 
-2026-12-16，TarsCpp `d5a6581`、protoc `f289ab1`，macOS ARM64 Release。全量执行耗时 18 分 15 秒，33 个套件的 395 项测试全部通过，含 114 项 HelloTest。将 XML 与 GoogleTest 注册清单逐项比对，395 项均为 run/completed，失败、错误、禁用、跳过均为 0。Linux ARM64 容器另跑了染色、Docker、目录、进程和串口 39 项，全部通过。新旧 C++ 客户端与服务端双向互通、两种智能指针模式的 SDK 搬移和增量构建均通过。
+2026-12-16，TarsCpp `d5a6581`、protoc `f289ab1`，macOS ARM64 Release。全量执行耗时 18 分 15 秒，33 个套件的 395 项测试全部通过，含 114 项 HelloTest。将 XML 与 GoogleTest 注册清单逐项比对，395 项均为 run/completed，失败、错误、禁用、跳过均为 0。新旧 C++ 客户端与服务端双向互通、两种智能指针模式的 SDK 搬移和增量构建均通过。
 
 本次恢复了 C++ 代理对 routekey 的传递，覆盖同步、异步、Promise 和协程调用。染色用例的两份日志各生成 4 条记录。目录扫描达到数量上限后仍释放剩余条目，POSIX 串口采用原始模式，保留二进制帧中的回车字节。
+
+2026-12-16，TarsCpp `24e8df2`、protoc `f289ab1`。两个 Linux 架构各自不加过滤地执行完整测试程序，XML 与 395 项注册清单逐项一致。两个架构还分别对协程休眠、唤醒、存活状态和重复定时器共 5 项用例连续复测 15 轮，均通过。
+
+| Linux 架构 | 套件 | 通过 | 失败 / 错误 / 禁用 / 跳过 | 耗时 | 四种服务模式启停前后的文件描述符数量 |
+| --- | ---: | ---: | --- | --- | --- |
+| ARM64 | 33 | 395/395 | 0 / 0 / 0 / 0 | 16 分 56 秒 | 27 → 27 |
+| x86_64 | 33 | 395/395 | 0 / 0 / 0 / 0 | 18 分 52 秒 | 33 → 33 |
+
+Linux 两组测试在 Apple Silicon 上的 Docker 环境中执行，ARM64 原生运行，x86_64 通过转译运行。两个独立容器均使用 Ubuntu 22.04.5、GCC 11.4、CMake 3.22.1、Release 和 TarsCpp 默认的 `-fsigned-char`。为每个容器提供独立的 MySQL 8.0 实例，端口为容器内的 `127.0.0.1:33307`。Linux 编译 MySQL 客户端需安装 ncurses 开发包，Ubuntu 可使用 `libncurses-dev`。
+
+首次并行全量执行时，Docker 虚拟机因内存不足终止了 ARM64 测试。ARM64 复测只在测试进程中设置 glibc 的分配区数量和内存归还阈值。x86_64 使用同样参数时，Rosetta 的虚拟内存跟踪器在第 100 项耗尽并中断执行，故 x86_64 改用 glibc 默认参数。建议内存有限的主机串行运行两个架构。这两个环境变量不改变 SDK 或服务程序的默认配置。
 
 以刚导出的源码为例，使用独立构建目录。请在空的临时工作目录运行测试程序，避免影响同名文件。测试使用固定端口，不能在同一主机并发运行多份。原有下载、远程 HTTPS 和连接超时用例依赖外部网络。
 
@@ -69,6 +80,16 @@ cmake --build "$work/unit" --target unit-test --parallel 8
     -e MYSQL_RANDOM_ROOT_PASSWORD=yes -e MYSQL_DATABASE=tests -e MYSQL_USER=sdkcheck \
     -e MYSQL_PASSWORD mysql:8.0)
   trap 'docker stop "$db" >/dev/null' EXIT
+  retries=90
+  until MYSQL_PWD="$TARS_TEST_PASSWORD" docker exec -e MYSQL_PWD "$db" \
+      mysql -h 127.0.0.1 -u sdkcheck tests -e 'SELECT 1' >/dev/null 2>&1; do
+    retries=$((retries - 1))
+    [ "$retries" -gt 0 ] || { docker logs --tail 10 "$db"; exit 1; }
+    sleep 1
+  done
+  if [ "$(uname -s)-$(uname -m)" = Linux-aarch64 ]; then
+    export MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072
+  fi
   "$work/unit/bin/unit-test" --gtest_output=xml:unit-test.xml
 )
 ```
