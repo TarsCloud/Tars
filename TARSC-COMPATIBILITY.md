@@ -96,6 +96,35 @@ cmake --build "$work/unit" --target unit-test --parallel 8
 
 MySQL 用例通过 `sdkcheck` 账号执行 SELECT 并校验结果。如果没有提供 `TARS_TEST_PASSWORD`，GoogleTest 会将数据库查询明确标为跳过。Docker 客户端用例使用本地模拟 API，无需访问宿主机 Docker 套接字或拉取业务镜像。macOS 和 Linux 的串口用例以伪终端收发数据，不访问物理串口。
 
+### Wine 下的 Windows x64 验证
+
+2026-12-16，在 Apple Silicon 上运行 QEMU x86_64 Linux 和 Wine 10.0。对照 SDK 锁校验 `1.1.0-dev.2` 的 Windows x64 和 ARM64 ZIP、程序摘要与 PE 架构。运行 x64 程序时禁用外部网络，设置 `TARSC_EXECUTABLE` 指向已校验的 Windows 程序，并启用 `TARSC_OFFLINE=1`。
+
+- 核对 `tarsc.exe --version` 的版本和提交 `f289ab1`。在含空格的目录安装 `tars2case.exe` 和 `tars2cpp.exe`，测试完成后执行卸载并检查别名清理。
+- 对 `Cases.tars` 分别运行别名、`tarsc case` 和 `tarsc --compat=tars2case`。每个入口生成普通、JSON 和 Web 输出，合计 21 个文件与 `scripts/compat/windows/expected.json` 逐项一致。
+- 对 `Sample.tars` 使用 `tars2cpp.exe` 和 `tarsc.exe --compat=tars2cpp`，两份头文件的 SHA-256 均为 `436bd66b5da99ebf0630c33a4c1db3922078994a1045812faf602fdbbd937988`。
+
+在 Linux 上安装 MinGW-w64 的 x86_64 POSIX 线程版工具链和 Wine x64，准备 TarsCpp 依赖的 GoogleTest 1.10.0 源码。下列命令在空目录交叉编译 `tarsutil` 静态库和 16 个单元测试文件，并使用独立的 Wine 前缀执行。前缀所在文件系统应能报告容量和剩余空间。首次运行需完成 Wine 初始化。
+
+```sh
+root=$PWD
+work=$(mktemp -d)
+(
+  set -e
+  cd "$work"
+  bash "$root/scripts/compat/build-wine-x64.sh" "$root/cpp" "$GTEST_SRC"
+  export WINEPREFIX="$work/prefix"
+  wineboot -u
+  wine ./all.exe --gtest_output=xml:results.xml
+)
+```
+
+`GTEST_SRC` 是包含 `src/gtest-all.cc` 的绝对目录。本次使用 GCC 12-posix，静态库包含 66 个 util 源文件、Windows epoll 实现及两份协程汇编。验证范围包括配置、编解码、文件、系统信息、网络缓冲区、协程、线程池和定时器。未启用可选的 SSL、MySQL、HTTP/2、Protobuf 和 GZIP 集成。结果不覆盖完整的 395 项套件、MSVC 构建、原生 Windows、PowerShell 安装器或 WinGet。
+
+TarsCpp `985cb15` 的 17 个套件共 139 项，在默认顺序和随机顺序（种子 174）下均通过。MinGW 路径用 Windows FLS 退出回调验证线程清理期间的 JSON 读写，避免在 MinGW 清理模拟 TLS 后读取已经失效的测试对象。线程清理用例连续复测 20 次通过。Windows 重复定时器按每次等待最多增加 16 毫秒的容差检查，仍要求触发 20 次并在取消后停止，连续复测 10 次通过。macOS ARM64 同步复跑编码、系统信息、定时器和 JSON 所有权相关测试，31 项通过。
+
+Wine 的 PDH CPU 计数器返回了无效的非正规浮点值。已检查该场景按接口约定返回 `-1`，真实 CPU 使用率仍需在 Windows 主机验证。编译时仍有旧式 `register`、弃用的 `std::iterator` 和 `INVALID_SOCKET` 转为 `int` 的警告。
+
 ### Windows 离线验证包
 
 ```sh
