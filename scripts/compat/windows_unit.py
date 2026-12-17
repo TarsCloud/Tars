@@ -3,6 +3,8 @@ from collections import defaultdict
 import csv
 import hashlib
 import json
+import os
+import tempfile
 import re
 import struct
 import subprocess
@@ -63,5 +65,14 @@ def unit_files(results):
     manifest = dict(commit=commit, groups=[dict(id=k, tests=v) for k, v in groups.items()],
                     hashes={k: hashlib.sha256(v).hexdigest() for k, v in files.items()})
     files['manifest.json'] = json.dumps(manifest, indent=2).encode()
+    # Pin the exact plan and fixture digests in the offline Windows launcher.
+    plan_hash = hashlib.sha256(files['manifest.json']).hexdigest()
+    with tempfile.TemporaryDirectory() as tmp:
+        runner = ROOT / 'scripts/compat/windows/run-tests.go'
+        subprocess.run(['go', 'build', '-trimpath', '-ldflags', f'-s -w -X main.manifestSHA={plan_hash}',
+                        '-o', tmp + '/runner.exe', str(runner)], check=True,
+                       env=dict(os.environ, GOOS='windows', GOARCH='amd64', CGO_ENABLED='0'))
+        with open(tmp + '/runner.exe', 'rb') as f:
+            files['runner.exe'] = f.read()
     files['LICENSE'] = (cpp / 'LICENSE').read_bytes()
     return {'tarscpp/' + k: v for k, v in files.items()}

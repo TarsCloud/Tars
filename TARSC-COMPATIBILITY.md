@@ -242,19 +242,25 @@ TarsCpp `13d1d3e` 在同一份 MinGW x64 测试程序上通过全部 114 项 RPC
 
 #### TarsCpp x64 默认负载全量验证
 
-本地包 `cpp/build/TarsCpp-Windows-x64-2b54dce.zip` 与同名 `.sha256` 校验文件配套使用。解压到可写的短路径，双击 `run-tests.cmd`，自动化使用 `run-tests.cmd --ci`。Windows x64 需要允许执行 PowerShell 5.1 脚本。成功时退出码为 0，`results/<时间-进程号>/summary.log` 末行应为 `PASS Windows x64 392/392 (114 RPC)`。每组保留标准输出、错误日志和可用的 XML。请勿多开。
+本地包 `cpp/build/TarsCpp-Windows-x64-2b54dce-r2.zip` 与同名 `.sha256` 校验文件配套使用。解压到可写的短路径，双击 `run-tests.cmd`，自动化使用 `run-tests.cmd --ci`。该入口直接调用包内的 Windows x64 运行器，无需 PowerShell。成功时退出码为 0，`results/<时间-随机后缀>/summary.log` 末行应为 `PASS Windows x64 392/392 (114 RPC)`。每组保留标准输出、错误日志和可用的 XML。请勿多开。
 
 运行器核对程序、测试配置和证书摘要，检查注册清单后串行执行 69 组，清除子进程的请求量和 GoogleTest 环境覆盖。保留外部 HTTP、下载和连接超时用例。无需联网安装工具，但完全断网或连接被立即拒绝时可能无法全部通过。详见包内 README.txt。测试用证书与密钥仅限隔离测试环境。
 
-使用已有的 Wine 全量结果目录重新打包，要求 TarsCpp 当前提交和对应的 Windows 程序及测试资源一致。未指定 `--unit-results` 时仍只生成编译器验证包。
+打包机使用 Go 1.23 或更高版本编译运行器（本次使用 1.25.6）。使用已有的 Wine 全量结果目录重新打包，要求 TarsCpp 当前提交和对应的 Windows 程序及测试资源一致。未指定 `--unit-results` 时仍只生成编译器验证包。
 
 ```sh
 python3 -B scripts/compat/package-windows.py protoc/dist/v1.1.0-dev.2 \
-  cpp/build/TarsCpp-Windows-x64-2b54dce.zip \
+  cpp/build/TarsCpp-Windows-x64-2b54dce-r2.zip \
   --unit-results cpp/build/unit-results/20261217-wine-default-2b54dce
 ```
 
-本轮解压后在 Wine 11 核对 392 项注册清单，抽测 SSL、并发回调、UDP 和两项仅大小写不同的协程用例，5/5 通过。在 Linux PowerShell 7.4 用替身进程回放 69 组历史 XML，验证正常统计及异常退出、跳过、名称不符、负载覆盖、配置篡改的失败路径。原生 Windows 和 PowerShell 5.1 实机执行仍待验证。
+原包在 Wine 11 的 PowerShell 占位程序下直接返回 0，未生成结果。修订版将清单摘要写入运行器，逐组核对进程退出码及 XML，区分大小写，按用例统计通过数。修改配置文件会导致校验失败并返回 1。可用 `go test scripts/compat/windows/run-tests*.go` 运行汇总逻辑回归测试。
+
+仅需复测时，将可信的完整失败记录目录复制到解压目录下的 `previous`，执行 `run-tests.cmd --ci --retry-failed previous`。运行器验证清单摘要、注册列表、分组状态及通过组的 XML，重新执行失败组，并将结果另存。复测汇总使用 `REUSED` 标注复用组，合并通过时末行为 `PASS combined 392/392 (114 RPC)`。每次独立全量验收均应省略复测参数。
+
+2026-12-17 在 macOS 的 Wine 11 下执行修订包的 `run-tests.cmd --ci`，69 组共 392 项全部执行。独立核对 XML，386 项通过，6 项失败，进程返回 1。失败包括 `rpcFailsFastWhenConnectionRefusedSync`、`rpcFailsFastWhenConnectionRefusedAsync`、`rpcFailsFastWhenConnectionRefusedConcurrently`、`rpcHashUsesHealthyEndpointWhenOtherEndpointRefused`、`RunEnableManualListen` 和 `testGetPidMemUsed`。本机 Wine 11 将回环连接拒绝报告为超时，进程内存查询未返回正值。
+
+使用相同 ZIP 在 Linux x86_64 虚拟机的 Wine 10 下执行复测入口，保留原请求量和断言。3 个失败组共 154 项全部通过，另 66 个通过组复用 238 项。跨环境合并为 392/392。该结果不代表单一 Wine 环境或 Windows 原生全量通过。完整运行和复测记录分别在本地 `cpp/build/unit-results/20261217-wine-oneclick-2b54dce/wine11/` 和 `wine10/`，`results.tsv` 按用例标明采用的验证环境。
 
 #### 编译器验证
 
