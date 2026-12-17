@@ -206,6 +206,16 @@ TarsCpp `a2e313e` 的同一份 Windows x64 程序在 9 个隔离环境中分 65 
 
 沿用上文的缩减负载配置，染色测试保留默认处理线程数。首轮与最终记录分别位于本地 `cpp/build/unit-results/20261216-wine-full-d21f9f7/` 和 `cpp/build/unit-results/20261216-wine-full-a2e313e/`。`results.tsv` 按批次和组名关联 `xml/`，`attempts.tsv` 记录进程退出码，`logs/` 保留实际运行参数和完整输出。
 
+#### 2026-12-17 Wine 默认负载全量复测
+
+TarsCpp `2b54dce` 使用 MinGW x64、OpenSSL 1.1.1l 和 GoogleTest 1.10.0 重新构建 Windows 测试程序。程序 SHA-256 为 `f0ef93c2f9a0345b1e79376187c876b801858043efa4f5809ae7fcdb5403f803`。使用原版 `hello.conf`，未设置 `TARS_TEST_RPC_COUNT`。常规 RPC 请求量为 1000，`testCommunicator` 为 10000，异步 UDP 为 100。
+
+Wine 10（Linux x86_64 隔离虚拟机）分组执行 331 项，Wine 11（macOS）串行执行 61 项。69 个进程退出码均为 0。逐项比对注册清单及 XML，114 项 RPC 与 278 项其他测试全部通过，无重复、跳过、禁用或失败。此结果仅覆盖 Wine，原生 Windows 仍待验证。
+
+首轮 `UtilEpollServerTest.RunUdp` 异常退出，三次诊断在第 27、3、18 轮捕获相同调用栈。UDP 在协程调度器尚未全部注册时到达，接收队列检查第 0 个调度器后可能解引用另一个空指针。单条和批量入队现均原子读取目标调度器，持有引用直到通知完成。修复后另用三个独立 Wine 10 环境各重复 40 轮，120 次均通过。macOS 原生另跑 `UtilEpollServerTest.*` 10 轮，70 次均通过。
+
+本地记录位于 `cpp/build/unit-results/20261217-wine-default-2b54dce/`。`results.tsv` 按批次和组名关联 XML，`attempts.tsv` 记录退出码。`initial/` 保留旧版失败及诊断记录，`stress/` 保留修复后的重复测试，均不计入 392 项。
+
 #### 2026-12-16 Wine 默认负载 RPC 复测
 
 TarsCpp `13d1d3e` 在同一份 MinGW x64 测试程序上通过全部 114 项 RPC 测试。Wine 10（Linux x86_64 隔离虚拟机）执行 53 项，Wine 11（macOS）串行执行 61 项。63 个进程均正常退出，XML 中无失败或跳过。SHA-256 为 `f6f1da510cc36ec34e011c73144cefc283a7ccabb9c5c5059b7975ae3e7d8971`。
