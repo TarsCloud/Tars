@@ -240,6 +240,24 @@ TarsCpp `13d1d3e` 在同一份 MinGW x64 测试程序上通过全部 114 项 RPC
 
 ### Windows 离线验证包
 
+#### TarsCpp x64 默认负载全量验证
+
+本地包 `cpp/build/TarsCpp-Windows-x64-2b54dce.zip` 与同名 `.sha256` 校验文件配套使用。解压到可写的短路径，双击 `run-tests.cmd`，自动化使用 `run-tests.cmd --ci`。Windows x64 需要允许执行 PowerShell 5.1 脚本。成功时退出码为 0，`results/<时间-进程号>/summary.log` 末行应为 `PASS Windows x64 392/392 (114 RPC)`。每组保留标准输出、错误日志和可用的 XML。请勿多开。
+
+运行器核对程序、测试配置和证书摘要，检查注册清单后串行执行 69 组，清除子进程的请求量和 GoogleTest 环境覆盖。保留外部 HTTP、下载和连接超时用例。无需联网安装工具，但完全断网或连接被立即拒绝时可能无法全部通过。详见包内 README.txt。测试用证书与密钥仅限隔离测试环境。
+
+使用已有的 Wine 全量结果目录重新打包，要求 TarsCpp 当前提交和对应的 Windows 程序及测试资源一致。未指定 `--unit-results` 时仍只生成编译器验证包。
+
+```sh
+python3 -B scripts/compat/package-windows.py protoc/dist/v1.1.0-dev.2 \
+  cpp/build/TarsCpp-Windows-x64-2b54dce.zip \
+  --unit-results cpp/build/unit-results/20261217-wine-default-2b54dce
+```
+
+本轮解压后在 Wine 11 核对 392 项注册清单，抽测 SSL、并发回调、UDP 和两项仅大小写不同的协程用例，5/5 通过。在 Linux PowerShell 7.4 用替身进程回放 69 组历史 XML，验证正常统计及异常退出、跳过、名称不符、负载覆盖、配置篡改的失败路径。原生 Windows 和 PowerShell 5.1 实机执行仍待验证。
+
+#### 编译器验证
+
 ```sh
 python3 -B scripts/compat/package-windows.py protoc/dist/v1.1.0-dev.2 tarsc-windows-check.zip
 ```
