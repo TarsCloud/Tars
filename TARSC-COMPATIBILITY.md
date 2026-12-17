@@ -1,5 +1,46 @@
 # tarsc 开发者兼容性验收
 
+## 2026-12-17 正式版 v1.1.0
+
+本轮使用 [TarsCloud/protoc v1.1.0](https://github.com/TarsCloud/protoc/releases/tag/v1.1.0) 的签名锁和发布包，对应提交 `ef70e0959007e8a25d085f779890f00a8b4ceeba`。TarsCpp、Framework 和 Python 内嵌的两份 TarsCpp、Go 的 tars2go、Java、Rust、Node.js CLI、PHP 的 tars2php、Web 代理共九处锁均与正式版逐字节一致。安装脚本和可选 Protobuf 插件源码归档未变，没有向语言仓库添加编译器二进制文件。
+
+### 安装和复测
+
+在总仓库根目录运行。旧版可留在缓存中。若设置过 `TARSC_EXECUTABLE` 或 `TARSC_BIN`，先取消旧路径覆盖。Python 用户应从更新后的源码重建并安装 wheel，旧 wheel 仍会按旧版本锁校验。
+
+```sh
+unset TARSC_EXECUTABLE TARSC_BIN
+sh scripts/install-tarsc.sh
+compiler=$(sh scripts/install-tarsc.sh --resolve)
+"$compiler" --version
+```
+
+离线测试时先将正式版附件放在 `protoc/dist/v1.1.0`。完整复测需要下文列出的各语言 SDK 和测试依赖。Android 组需先启动模拟器，使用默认端口单独运行。
+
+```sh
+export TARSC_ASSETS="$PWD/protoc/dist/v1.1.0"
+sh scripts/install-tarsc.sh --assets "$TARSC_ASSETS"
+bash scripts/test-compat.sh all
+bash scripts/test-compat.sh csharp
+bash scripts/test-compat.sh android
+python3 -B scripts/compat/windows.py "$TARSC_ASSETS" --packages-only
+```
+
+### 兼容性结果
+
+修正本机 Python wheel 和 npm 缓存配置后，`bash scripts/test-compat.sh all` 从头连续通过 12/12 组，退出码为 0。补充的 Android、C#、Linux、Windows 及 14 种语言编解码测试单独执行。汇总和日志保存在本机 `cpp/build/unit-results/20261217-tarsc-v1.1.0/`。
+
+- 九处安装入口均能拒绝旧候选版并从缓存解析正式版。Web 在临时目录重新生成七个代理及类型文件，原有代理方法均可用。
+- 编解码矩阵覆盖 C++、Go、Java、Rust、Python、PHP、Node.js、TypeScript、Kotlin、C、C#、Objective-C、Android 和 Swift。952 项基准检查通过，196 个跨语言方向各通过 33 项。此矩阵使用 JVM 验证 Android 绑定。
+- C++ 新旧编译器和 SDK 交叉调用通过 16/16。C++、Go、Java、Rust 的 RPC 和 Push 矩阵各通过 16/16，Go 并发 Push 通过 4/4。
+- macOS ARM64 验证 C++ 两种智能指针模式、Framework 协议生成和 Python wheel 构建。Linux x86_64 与 ARM64 分别验证 SDK 搬移、客户端和服务端编译、增量生成，以及 C/C++ 默认、有符号和无符号 char 模式。
+- Windows x64、ARM64 校验 ZIP、程序摘要和 PE 架构。Wine 11 使用 Windows x64 正式版跨盘重复生成 C++ 头文件并执行 `case --json`。本轮未在原生 Windows 上运行语言 SDK 测试。
+
+- Android 14 API 34 ARM64 模拟器通过 20/20 个 RPC 方向和 20/20 个 Push 方向，覆盖 Android 客户端调用 C++、Go、Java、Rust 服务端。模拟器使用独立网络实例，测试使用默认服务端口。
+- Java 独立互通测试 16/16，Rust 平台服务 8/8，Go Push 测试通过。Node.js RPC 单测 19 项通过，JS 和 TS 新旧客户端与服务端双向互调通过。PHP 扩展在有符号、无符号 char 两种配置下分别通过 5 项 PHPT 和 RPC 检查。C#、Tup.Tars、C 的编码字节一致。
+
+以下为历史记录。复现旧版时应使用该版本的仓库检出和匹配的锁文件。当前分支请使用上方正式版命令，旧版 Windows 全量测试包与旧 TarsCpp 提交绑定。
+
 ## 2026-12-16 本地 1.1.0-dev.2 候选版
 
 分支 `codex/tarsc-v1`。九处工具锁已统一到候选版。正式版 v1.0.0 没有 `tars2case`，也不匹配这些锁。候选包未发布，未提交二进制文件。当前工作区的离线包在 `protoc/dist/v1.1.0-dev.2`，安装脚本按摘要校验后放入用户缓存。
