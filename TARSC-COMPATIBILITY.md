@@ -49,6 +49,24 @@ python3 scripts/compat/protobuf.py "$work/build" "$work/SDK with spaces"
 
 ### TarsCpp 全量单元测试
 
+#### 2026-12-17 默认负载复测
+
+TarsCpp `a6195c9` 使用 Release 配置，开启 SSL、GZIP、MySQL、HTTP/2 和 Protobuf 3.11.3。每个平台均用独立 MySQL 8.0 实例，未设置 `TARS_TEST_RPC_COUNT`，未过滤或拆分套件。三份 XML 各与 33 个套件的注册清单逐项一致，进程退出码为 0，无失败、错误、禁用或跳过。
+
+| 平台 | 全量通过 | 其中 RPC | 耗时 |
+| --- | ---: | ---: | ---: |
+| macOS ARM64 | 395/395 | 114/114 | 17 分 51 秒 |
+| Linux ARM64 | 395/395 | 114/114 | 17 分 06 秒 |
+| Linux x86_64 | 395/395 | 114/114 | 19 分 01 秒 |
+
+Linux 在 Apple Silicon 的 Docker 环境运行，ARM64 原生执行，x86_64 经 Rosetta 转译。仅 Linux ARM64 测试进程使用 `MALLOC_ARENA_MAX=2` 和 `MALLOC_TRIM_THRESHOLD_=131072` 控制内存占用，未改请求量或并发数。
+
+macOS 首轮在 `rpcUsesHealthyEndpointWhenOtherEndpointRefused` 段错误，旧程序专项复测第 23 轮再次崩溃。32 个线程共用回调时，代理指针和模块名存在并发写入。修复后按回调地址选锁，同步更新两项状态并保护模块名读取，保持公开类布局不变。各平台另将该用例与 `rpcFailsFastWhenConnectionRefusedConcurrently` 连续执行 50 轮，共 300 项次全部通过。
+
+本地记录在 `cpp/build/unit-results/20261217-default-a6195c9/`，包含逐项耗时、XML、日志和二进制校验值。`initial/` 中的旧版 macOS 崩溃和主动停止的旧版 Linux ARM64 执行均不计入结果。
+
+#### 2026-12-16 全量验证
+
 2026-12-16，TarsCpp `d5a6581`、protoc `f289ab1`，macOS ARM64 Release。全量执行耗时 18 分 15 秒，33 个套件的 395 项测试全部通过，含 114 项 HelloTest。将 XML 与 GoogleTest 注册清单逐项比对，395 项均为 run/completed，失败、错误、禁用、跳过均为 0。新旧 C++ 客户端与服务端双向互通、两种智能指针模式的 SDK 搬移和增量构建均通过。
 
 本次恢复了 C++ 代理对 routekey 的传递，覆盖同步、异步、Promise 和协程调用。染色用例的两份日志各生成 4 条记录。目录扫描达到数量上限后仍释放剩余条目，POSIX 串口采用原始模式，保留二进制帧中的回车字节。
