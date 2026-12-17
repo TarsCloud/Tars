@@ -49,6 +49,18 @@ python3 scripts/compat/protobuf.py "$work/build" "$work/SDK with spaces"
 
 ### TarsCpp 全量单元测试
 
+#### 2026-12-17 UDP 调度器修复后三端回归
+
+TarsCpp `2b54dce` 在三端分别以 Release 配置运行完整测试，不过滤用例，不设置 `TARS_TEST_RPC_COUNT`。启用 SSL、GZIP、MySQL、HTTP/2 和 Protobuf 3.11.3，使用独立 MySQL 8.0 实例。三端的 33 个套件与注册清单逐项一致，退出码均为 0，无失败、错误、禁用或跳过。
+
+| 平台 | 全量通过 | 其中 RPC | 全量耗时 | 追加复测 |
+| --- | ---: | ---: | ---: | ---: |
+| macOS ARM64 | 395/395 | 114/114 | 19 分 08 秒 | 60/60 |
+| Linux x86_64 | 395/395 | 114/114 | 18 分 57 秒 | 60/60 |
+| Linux ARM64 | 395/395 | 114/114 | 18 分 34 秒 | 60/60 |
+
+每端另在同一进程连续执行 20 轮 `RunUdp`、`rpcFailsFastWhenConnectionRefusedConcurrently` 和 `rpcUsesHealthyEndpointWhenOtherEndpointRefused`，均正常退出。Linux 使用 Apple Silicon 上的 Docker，ARM64 原生运行，x86_64 通过 Rosetta 转译。仅 Linux ARM64 全量测试进程设置 `MALLOC_ARENA_MAX=2` 和 `MALLOC_TRIM_THRESHOLD_=131072`，请求量和并发数保持默认。逐项结果、日志、XML 和程序校验值位于本地 `cpp/build/unit-results/20261217-default-2b54dce/`。
+
 #### 2026-12-17 默认负载复测
 
 TarsCpp `a6195c9` 使用 Release 配置，开启 SSL、GZIP、MySQL、HTTP/2 和 Protobuf 3.11.3。每个平台均用独立 MySQL 8.0 实例，未设置 `TARS_TEST_RPC_COUNT`，未过滤或拆分套件。三份 XML 各与 33 个套件的注册清单逐项一致，进程退出码为 0，无失败、错误、禁用或跳过。
