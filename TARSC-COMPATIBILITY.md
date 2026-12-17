@@ -242,7 +242,11 @@ TarsCpp `13d1d3e` 在同一份 MinGW x64 测试程序上通过全部 114 项 RPC
 
 #### TarsCpp x64 默认负载全量验证
 
-本地包 `cpp/build/TarsCpp-Windows-x64-2b54dce-r2.zip` 与同名 `.sha256` 校验文件配套使用。解压到可写的短路径，双击 `run-tests.cmd`，自动化使用 `run-tests.cmd --ci`。该入口直接调用包内的 Windows x64 运行器，无需 PowerShell。成功时退出码为 0，`results/<时间-随机后缀>/summary.log` 末行应为 `PASS Windows x64 392/392 (114 RPC)`。每组保留标准输出、错误日志和可用的 XML。请勿多开。
+2026-12-17，TarsCpp `2762d06` 在 macOS 的同一个 Wine 11.0 前缀中执行一次 `wine cmd /c run-tests.cmd --ci`。默认负载下 69 组全部正常退出，耗时 21 分 58 秒。注册清单与 69 份 XML 逐项匹配，114 项 RPC 和 278 项其他测试全部通过，无跳过、重试或复用。Windows 原生运行仍待验证。
+
+Windows 同步客户端在发起连接后注册事件。异步连接等待期间按递增间隔检查 `SO_ERROR`，在 Wine 漏报连接拒绝时及时通知调用方，保留原超时期限。查询当前进程工作集使用 `GetCurrentProcess()`。原 6 项失败用例连续通过 100 轮，记录见本地 `cpp/build/unit-results/20261217-wine11-2762d06/back.log`。同目录的 `summary.log` 和 `results.tsv` 仅记录独立全量运行。
+
+本地包 `cpp/build/TarsCpp-Windows-x64-2762d06.zip` 与同名 `.sha256` 校验文件配套使用。解压到可写的短路径，双击 `run-tests.cmd`，自动化使用 `run-tests.cmd --ci`。该入口直接调用包内的 Windows x64 运行器，无需 PowerShell。成功时退出码为 0，`results/<时间-随机后缀>/summary.log` 末行应为 `PASS Windows x64 392/392 (114 RPC)`。每组保留标准输出、错误日志和可用的 XML。请勿多开。
 
 运行器核对程序、测试配置和证书摘要，检查注册清单后串行执行 69 组，清除子进程的请求量和 GoogleTest 环境覆盖。保留外部 HTTP、下载和连接超时用例。无需联网安装工具，但完全断网或连接被立即拒绝时可能无法全部通过。详见包内 README.txt。测试用证书与密钥仅限隔离测试环境。
 
@@ -250,13 +254,15 @@ TarsCpp `13d1d3e` 在同一份 MinGW x64 测试程序上通过全部 114 项 RPC
 
 ```sh
 python3 -B scripts/compat/package-windows.py protoc/dist/v1.1.0-dev.2 \
-  cpp/build/TarsCpp-Windows-x64-2b54dce-r2.zip \
-  --unit-results cpp/build/unit-results/20261217-wine-default-2b54dce
+  cpp/build/TarsCpp-Windows-x64-2762d06.zip \
+  --unit-results cpp/build/unit-results/20261217-wine11-2762d06
 ```
 
 原包在 Wine 11 的 PowerShell 占位程序下直接返回 0，未生成结果。修订版将清单摘要写入运行器，逐组核对进程退出码及 XML，区分大小写，按用例统计通过数。修改配置文件会导致校验失败并返回 1。可用 `go test scripts/compat/windows/run-tests*.go` 运行汇总逻辑回归测试。
 
 仅需复测时，将可信的完整失败记录目录复制到解压目录下的 `previous`，执行 `run-tests.cmd --ci --retry-failed previous`。运行器验证清单摘要、注册列表、分组状态及通过组的 XML，重新执行失败组，并将结果另存。复测汇总使用 `REUSED` 标注复用组，合并通过时末行为 `PASS combined 392/392 (114 RPC)`。每次独立全量验收均应省略复测参数。
+
+##### 旧版 2b54dce-r2 验证记录
 
 2026-12-17 在 macOS 的 Wine 11 下执行修订包的 `run-tests.cmd --ci`，69 组共 392 项全部执行。独立核对 XML，386 项通过，6 项失败，进程返回 1。失败包括 `rpcFailsFastWhenConnectionRefusedSync`、`rpcFailsFastWhenConnectionRefusedAsync`、`rpcFailsFastWhenConnectionRefusedConcurrently`、`rpcHashUsesHealthyEndpointWhenOtherEndpointRefused`、`RunEnableManualListen` 和 `testGetPidMemUsed`。本机 Wine 11 将回环连接拒绝报告为超时，进程内存查询未返回正值。
 
