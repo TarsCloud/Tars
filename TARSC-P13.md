@@ -1,6 +1,6 @@
 # 安装和更新共享的 tarsc 编译器
 
-当前 SDK 锁定 [tarsc v1.0.0](https://github.com/TarsCloud/protoc/releases/tag/v1.0.0)。首次安装可从 GitHub Releases 下载，也可指定包含同版 ZIP 的离线目录。
+当前 SDK 锁定 tarsc v1.1.0。首次安装默认从 [CNB Maven](protoc/docs/release.zh.md#cnb-maven-镜像) 下载，也可指定包含同版 ZIP 的离线目录。运行 `bash scripts/check-tarsc-cnb.sh` 可逐个验证九个 SDK 的下载、离线解析和代码生成。
 
 ## 首次构建
 
