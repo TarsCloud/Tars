@@ -1,0 +1,71 @@
+name: Build and publish a runtime image
+on:
+  workflow_call:
+    inputs:
+      image:
+        required: true
+        type: string
+    secrets:
+      username:
+        required: true
+      password:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      IMAGE: tarscloud/${{ inputs.image }}:${{ github.sha }}-${{ matrix.arch }}
+      RUNTIME: ${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check out the pinned Docker recipes
+        run: git submodule update --init --depth 1 docker
+      - name: Login to Docker Hub
+        env:
+          USERNAME: ${{ secrets.username }}
+          PASSWORD: ${{ secrets.password }}
+        run: echo "$PASSWORD" | docker login -u "$USERNAME" --password-stdin
+      - name: Build pinned Framework and Web revisions
+        run: |
+          docker build --platform=linux/${{ matrix.arch }} -t "$IMAGE" \
+            --build-arg FRAMEWORK_TAG="$(git rev-parse HEAD:framework)" \
+            --build-arg WEB_TAG="$(git rev-parse HEAD:web)" "docker/$RUNTIME"
+      - name: Verify runtime dependencies
+        run: |
+          docker run --rm --entrypoint /bin/bash "$IMAGE" -ec '
+            test -x "$TARS_INSTALL/mysql-tool"
+            test -s "$LIBMYSQL_PLUGIN_DIR/mysql_native_password.so"
+            test -x "$TARS_INSTALL/docker-init.sh"
+            node --version'
+      - name: Run the amd64 TarsDemo integration suite
+        if: matrix.arch == 'amd64'
+        run: bash docker/test-image.sh "$IMAGE"
+      - name: Stage verified image
+        run: docker push "$IMAGE"
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish the multi-platform image
+        env:
+          USERNAME: ${{ secrets.username }}
+          PASSWORD: ${{ secrets.password }}
+          IMAGE: tarscloud/${{ inputs.image }}
+        run: |
+          echo "$PASSWORD" | docker login -u "$USERNAME" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:latest" \
+            "$IMAGE:$GITHUB_SHA-amd64" "$IMAGE:$GITHUB_SHA-arm64"
+          docker buildx imagetools inspect "$IMAGE:latest"
