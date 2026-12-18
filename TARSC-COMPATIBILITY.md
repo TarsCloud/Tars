@@ -1,5 +1,11 @@
 # tarsc 开发者兼容性验收
 
+## 2026-12-18 正式版 v1.1.1
+
+[GitHub Release](https://github.com/TarsCloud/protoc/releases/tag/v1.1.1) 对应提交 `b17887df64cc099bf1d87799897a19c047545cf5`。已核验 `tarsc.lock` 的 Ed25519 签名、7 个平台的压缩包及可执行文件 SHA-256。9 处 SDK 使用相同的锁。旧版 v1.1.0 及其附件保持不变。
+
+在 macOS ARM64 上验证了 14 种语言的代码生成、13 个兼容命令及其 `--compat` 入口的版本输出。运行 `bash scripts/check-tarsc-cnb.sh` 验证各 SDK 的首次下载、离线复用及代码生成。准备好正式版文件后，运行 `bash scripts/check-tarsc.sh protoc/dist/v1.1.1` 验证离线安装、完整性检查和并发安装。
+
 ## 2026-12-17 正式版 v1.1.0
 
 本轮使用 [TarsCloud/protoc v1.1.0](https://github.com/TarsCloud/protoc/releases/tag/v1.1.0) 的签名锁和发布包，对应提交 `ef70e0959007e8a25d085f779890f00a8b4ceeba`。TarsCpp、Framework 和 Python 内嵌的两份 TarsCpp、Go 的 tars2go、Java、Rust、Node.js CLI、PHP 的 tars2php、Web 代理共九处锁均与正式版逐字节一致。安装脚本和可选 Protobuf 插件源码归档未变，没有向语言仓库添加编译器二进制文件。

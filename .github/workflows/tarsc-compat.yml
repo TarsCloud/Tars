@@ -28,7 +28,7 @@ jobs:
             cmp cpp/tarsc.lock "$lock"
           done
           test "$(jq -r .commit cpp/tarsc.lock)" = "$(git -C protoc rev-parse HEAD)"
-          test "$(jq -r .version cpp/tarsc.lock)" = 1.1.0
+          test "$(jq -r .version cpp/tarsc.lock)" = 1.1.1
           test -s docs/dev/tarsc/idl.md
           sh cpp/scripts/install-tarsc.sh
           tool=$(sh cpp/scripts/install-tarsc.sh --resolve)
