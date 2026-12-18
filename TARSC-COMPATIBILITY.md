@@ -1,5 +1,11 @@
 # tarsc 开发者兼容性验收
 
+## 2026-12-18 正式版 v1.1.2
+
+[正式发布](https://github.com/TarsCloud/protoc/releases/tag/v1.1.2)对应提交 `35db950659c4c50cd20b38a0421dc54b7c2c010c`。[发布 CI](https://github.com/TarsCloud/protoc/actions/runs/50209941425) 在 Windows、macOS 和 Linux 的 x64、ARM64 主机上验证了中英文输出、安装和缓存复用，并检查了 14 种语言的生成文件一致性。已验证 29 个附件的摘要、锁文件签名、七个平台的可执行文件摘要和 APT 签名。
+
+九处 SDK 共用 SHA-256 为 `7dc54c6163f1a748c2702e22deb02a66571ad059ce99ba68051f62edaa156027` 的 `tarsc.lock`。在 macOS ARM64 上执行 `bash scripts/check-tarsc-cnb.sh` 和 `bash scripts/check-tarsc.sh protoc/dist/v1.1.2`，首次下载、离线解析、并发安装及代码生成均通过。依赖英文诊断的脚本可设置 `TARSC_LANG=en`。
+
 ## 2026-12-18 正式版 v1.1.1
 
 [GitHub Release](https://github.com/TarsCloud/protoc/releases/tag/v1.1.1) 对应提交 `b17887df64cc099bf1d87799897a19c047545cf5`。已核验 `tarsc.lock` 的 Ed25519 签名、7 个平台的压缩包及可执行文件 SHA-256。9 处 SDK 使用相同的锁。旧版 v1.1.0 及其附件保持不变。
