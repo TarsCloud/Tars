@@ -1,0 +1,37 @@
+name: tarsc compatibility
+on:
+  push:
+    branches: [codex/tarsc-v1]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify compatibility
+        shell: bash
+        run: |
+          git submodule update --depth 1 --init --jobs 4
+          git -C nodejs submodule update --init --depth 1 nodetools-cli rpc
+          git -C php submodule update --init --depth 1 tars2php tars-extension tars-client tars-server
+          for sdk in framework python; do
+            git -C "$sdk" submodule update --init --depth 1 tarscpp
+            test "$(git -C "$sdk/tarscpp" rev-parse HEAD)" = "$(git -C cpp rev-parse HEAD)"
+          done
+          for lock in framework/tarscpp/tarsc.lock python/tarscpp/tarsc.lock go/tars/tools/tars2go/tarsc.lock java/tarsc.lock nodejs/nodetools-cli/tarsc.lock php/tars2php/tarsc.lock rust/tarsc.lock web/rpc/proxy/tarsc.lock; do
+            cmp cpp/tarsc.lock "$lock"
+          done
+          test "$(jq -r .commit cpp/tarsc.lock)" = "$(git -C protoc rev-parse HEAD)"
+          test "$(jq -r .version cpp/tarsc.lock)" = 1.1.2
+          test -s docs/dev/tarsc/idl.md
+          sh cpp/scripts/install-tarsc.sh
+          tool=$(sh cpp/scripts/install-tarsc.sh --resolve)
+          "$tool" --version
+          "$tool" --compat=tars2cpp --dir="$RUNNER_TEMP" docs/dev/tarsc/Hello.tars
+          test -s "$RUNNER_TEMP/Hello.h"

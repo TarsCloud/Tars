@@ -22,6 +22,12 @@ Tars是腾讯从2008年到今天一直在使用的后台逻辑层的统一应用
 
 Tars详细介绍参见 [目录](https://tarscloud.github.io/TarsDocs/SUMMARY.html)。
 
+## 统一 IDL 编译器
+
+子模块 [protoc](protoc/README.zh.md) 提供多语言编译器 tarsc。首次构建前执行 `sh scripts/install-tarsc.sh`（Windows PowerShell 用 `.\scripts\install-tarsc.ps1`）。[安装、离线使用和版本切换](TARSC-P13.md)
+
+[从 hello.tars 生成代码](docs/dev/tarsc.md) · [各项目安装入口](TARSC-P13.md#各项目入口) · [迁移与回退](docs/dev/tarsc-migration.md)
+
 ## 安装 
 
 1. 如果你是新手安装Tars, 请务必阅读部署的整体的说明 [installation](https://tarscloud.github.io/TarsDocs/installation)
