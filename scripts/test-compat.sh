@@ -3,11 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 usage() {
-    echo 'Usage: scripts/test-compat.sh install|cpp|java|go|rust|python|nodejs|php|framework|tup|legacy|interop|android|csharp|linux-x86_64|all [release-assets]'
+    echo 'Usage: scripts/test-compat.sh install|cpp|java|go|rust|python|nodejs|php|framework|tup|legacy|interop|protocols|android|csharp|linux-x86_64|all [release-assets]'
 }
 case ${1:-} in
     all) groups="install cpp java go rust python nodejs php framework tup legacy interop" ;;
-    install|cpp|java|go|rust|python|nodejs|php|framework|tup|legacy|interop|android|csharp|linux-x86_64) groups=$1 ;;
+    install|cpp|java|go|rust|python|nodejs|php|framework|tup|legacy|interop|protocols|android|csharp|linux-x86_64) groups=$1 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
 esac
@@ -189,8 +189,17 @@ verify() {
             LEGACY_BIN="$TARSCPP_DIR/build/bin" bash "$tests/p6/run.sh" legacy
             LEGACY_TARS2C="$old/build/bin/tars2c" bash "$tests/p6/c-codec.sh"
             python3 -u scripts/compat/cpp_legacy.py "$old" "$TARSCPP_DIR" ;;
-        interop|android)
+        interop|protocols|android)
             local options=(--push)
+            if [ "$1" = protocols ]; then
+                options+=(--protocols --kotlin --behavior)
+                export NODE_TEST_ROOT="${NODE_TEST_ROOT:-$PWD/protoc}"
+                export NODE_RPC_ROOT="${NODE_RPC_ROOT:-$PWD/nodejs/rpc}"
+                export TARSPHP_DIR="${TARSPHP_DIR:-$PWD/php}"
+                export TARSPHP_LEGACY_DIR="$work/old/php"
+                extract php/tars-client 189031f57cbddfc03fc4830322ce5362c13c473d "$TARSPHP_LEGACY_DIR/tars-client"
+                "${TARSPYTHON_BIN:-python3}" python/unit-test/test_json_bytes.py
+            fi
             if [ "$1" = android ]; then
                 : "${TARS_ANDROID_SERIAL:?Select an Android emulator}"
                 : "${ANDROID_JAR:?Set the path to android.jar}"
@@ -211,7 +220,7 @@ verify() {
 {
     uname -sm
     for repo in . protoc cpp cpp/servant/protocol go java rust python nodejs/rpc nodejs/nodetools-cli \
-                php/tars2php php/tars-extension php/tars-client framework framework/tarscpp tup web; do
+                php/tars2php php/tars-extension php/tars-client php/tars-server framework framework/tarscpp tup web; do
         rev=$(git -C "$repo" rev-parse HEAD)
         echo "$repo $rev"
     done

@@ -18,9 +18,9 @@ for flag in -funsigned-char -fsigned-char; do
         php -m | grep -x phptars
         runner=$(php-config --extension-dir)/build/run-tests.php
         TEST_PHP_EXECUTABLE=$(command -v php) REPORT_EXIT_STATUS=1 NO_INTERACTION=1 \
-            php "$runner" -q tests/basic/{signed_byte,vector_numeric,request_packet_type,optional_defaults,tup_exception}.phpt \
+            php "$runner" -q tests/basic/{signed_byte,vector_numeric,request_packet_type,optional_defaults,tup_exception,tup_v2_error}.phpt \
             | tee /tmp/phpt.log
-        grep -Eq 'Tests passed *: +5 ' /tmp/phpt.log
+        grep -Eq 'Tests passed *: +6 ' /tmp/phpt.log
     )
     php php/tars-client/tests/push_connection.php
     php php/tars-client/tests/string_outputs.php
