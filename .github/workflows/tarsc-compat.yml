@@ -27,8 +27,10 @@ jobs:
           for lock in framework/tarscpp/tarsc.lock python/tarscpp/tarsc.lock go/tars/tools/tars2go/tarsc.lock java/tarsc.lock nodejs/nodetools-cli/tarsc.lock php/tars2php/tarsc.lock rust/tarsc.lock web/rpc/proxy/tarsc.lock; do
             cmp cpp/tarsc.lock "$lock"
           done
-          test "$(jq -r .commit cpp/tarsc.lock)" = "$(git -C protoc rev-parse HEAD)"
-          test "$(jq -r .version cpp/tarsc.lock)" = 1.1.2
+          # The protoc checkout can contain handbook fixes after the binary release.
+          test "$(jq -r .version cpp/tarsc.lock)" = 1.1.5
+          git -C protoc fetch --depth=1 origin tag v1.1.5
+          test "$(jq -r .commit cpp/tarsc.lock)" = "$(git -C protoc rev-parse 'v1.1.5^{commit}')"
           test -s docs/dev/tarsc/idl.md
           sh cpp/scripts/install-tarsc.sh
           tool=$(sh cpp/scripts/install-tarsc.sh --resolve)
