@@ -24,6 +24,22 @@ compiler=$(sh scripts/install-tarsc.sh --resolve)
 
 PowerShell 用 `$compiler = .\scripts\install-tarsc.ps1 -Resolve`，然后执行 `& $compiler --version`。需要全局命令和版本切换时可选用 [tarsc 管理式安装](protoc/docs/distribution.zh.md)。脚本不会切换全局默认版本或安装旧别名。
 
+## 使用本地 ZIP 目录
+
+将匹配版本和构建主机的 ZIP 直接放入指定目录。例如 Linux x86_64 可使用 `tarsc-1.1.5-linux-amd64.zip` 或 `tarsc-v1.1.5-linux-amd64.zip`。无需解压。配置后重新执行原构建命令。
+
+```sh
+export TARSC_ASSETS_DIR=/opt/tianshu/deps
+export TARSC_OFFLINE=1
+```
+
+```powershell
+$env:TARSC_ASSETS_DIR = 'C:\Tars\assets'
+$env:TARSC_OFFLINE = '1'
+```
+
+已验证的本机程序和缓存优先。需要安装时，显式 `--assets` 或 `-Assets` 优先于环境变量，指定目录缺包时直接报错。仅设置 `TARSC_ASSETS_DIR` 时，缺包会继续按原规则查找或下载。上例的 `TARSC_OFFLINE=1` 禁止下载，允许联网时可省略。两种文件同时存在时优先使用带 `v` 的锁文件名。校验失败时请替换损坏的包，安装器不会自动跳过它。
+
 ## 各项目入口
 
 | 项目 | 安装脚本相对位置 | 原命令 |

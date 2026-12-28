@@ -8,7 +8,7 @@ verify_compat "$dist"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export TARSC_OFFLINE=1 TARSC_CACHE_DIR="$tmp/cache" GOPROXY=off GOWORK=off
-unset TARSC_EXECUTABLE TARSC_BIN
+unset TARSC_EXECUTABLE TARSC_BIN TARSC_ASSETS_DIR TARSC_AUTO_INSTALL
 source scripts/tarsc-projects.sh
 for path in protoc/compat/cpp/{tarsparse,tarsgrammar,tars2case,tars2python,tars2php,tars2android,tars2c,tars2cs,tars2oc} java/tools/{protoc,tarsc-bin} rust/protoc go/tars/tools/tars2go/{ast,gencode,lexer,options,parse,token,utils,version} \
     {cpp,framework/tarscpp,python/tarscpp}/tools/{tars2cpp,tars2node,tarsmerge,tars2c,tars2cs,tars2oc,tars2android,tars2python,tars2php,tars2case,pb2tarscpp,tarsparse,tarsgrammar} python/src/tars2python/{main.cpp,tars2python.cpp,tars2python.h}; do
@@ -47,12 +47,15 @@ go run "$module/release/stage.go" "$dist" "$tmp/launcher"
 export TARSC_MIRROR=file:///nonexistent
 if sh cpp/scripts/install-tarsc.sh --resolve 2>"$tmp/error"; then exit 1; fi
 grep 'install-tarsc.sh' "$tmp/error"
-tool=$(sh cpp/scripts/install-tarsc.sh --assets "$dist")
+if "$tmp/tars2go" --version 2>"$tmp/go-error"; then exit 1; fi
+grep -F 'tars2go --install-tarsc --assets' "$tmp/go-error"
+export TARSC_ASSETS_DIR="$dist"
+"$tmp/tars2go" --version
+tool=$(sh cpp/scripts/install-tarsc.sh --resolve)
 for project in "${tarsc_projects[@]}"; do
     test "$(TARSC_AUTO_INSTALL=0 sh "$project/scripts/install-tarsc.sh" --ensure)" = "$tool"
 done
 test "$(sh java/scripts/install-tarsc.sh)" = "$tool"
 cmake -P cpp/cmake/CheckTarsc.cmake
-"$tmp/tars2go" --version
 python3 python/lib/python/tars/compiler.py --version
 python3 protoc/test/compat/test_bootstrap.py "$dist"

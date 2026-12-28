@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 source scripts/tarsc-projects.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-unset TARSC_AUTO_INSTALL TARSC_MIRROR TARSC_OFFLINE TARSC_BIN TARSC_EXECUTABLE
+unset TARSC_ASSETS_DIR TARSC_AUTO_INSTALL TARSC_MIRROR TARSC_OFFLINE TARSC_BIN TARSC_EXECUTABLE
 for project in "${tarsc_projects[@]}"; do
     case "$project" in
         cpp|*/tarscpp) lang=cpp ;;
