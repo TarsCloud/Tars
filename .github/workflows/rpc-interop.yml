@@ -1,0 +1,101 @@
+name: Cross-language RPC
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  interop:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    env:
+      GOWORK: 'off'
+      TARS_STD_SHARED_PTR: 'ON'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.2'
+          extensions: sockets
+          coverage: none
+      - name: Check out pinned SDKs and resolve tarsc
+        run: |
+          git submodule update --init --depth 1 --jobs 4 cpp go java rust nodejs python php protoc
+          git -C cpp submodule update --init --depth 1 servant/protocol
+          git -C python submodule update --init --depth 1 tarscpp
+          test "$(git -C python/tarscpp rev-parse HEAD)" = "$(git -C cpp rev-parse HEAD)"
+          git -C php submodule update --init --depth 1 tars-client tars-server tars-extension
+          git -C nodejs submodule update --init --depth 1 rpc stream registry dyeing monitor utils
+          tool=$(sh cpp/scripts/install-tarsc.sh --ensure)
+          echo "TARSC_EXECUTABLE=$tool" >> "$GITHUB_ENV"
+      - name: Build shared C++ SDK and install Python wheel
+        run: |
+          python -m pip install cmake==3.31.6 'setuptools<81' wheel
+          opts=(-DTARS_STD_SHARED_PTR=ON -DTARS_SSL=OFF -DTARS_MYSQL=OFF -DTARS_GZIP=OFF -DCMAKE_DISABLE_FIND_PACKAGE_BISON=ON -DCMAKE_DISABLE_FIND_PACKAGE_FLEX=ON)
+          cmake -S cpp -B sdk-build -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sdk" -DONLY_LIB=ON -DCMAKE_BUILD_TYPE=Release "${opts[@]}"
+          cmake --build sdk-build --parallel 4
+          DESTDIR="$RUNNER_TEMP/stage" cmake --install sdk-build
+          sdk="$RUNNER_TEMP/stage$RUNNER_TEMP/sdk"
+          echo "TARSCPP_INSTALL=$sdk" >> "$GITHUB_ENV"
+          cmake -S python -B python/build -DTARS_INSTALL_PATH="$sdk" "${opts[@]}" -DPython3_EXECUTABLE="$(which python)"
+          cmake --build python/build --parallel 4
+          python -m pip install --no-index python/build/release/content/*.whl
+      - name: Build Java and Android libraries and locate Gradle's Kotlin compiler
+        working-directory: java
+        run: |
+          echo 'gradle.settingsEvaluated { println("INTEROP_GRADLE_HOME=" + gradle.gradleHomeDir) }' > "$RUNNER_TEMP/home.gradle"
+          ./gradlew --no-daemon -I "$RUNNER_TEMP/home.gradle" :examples:tars-native-server:installDist :tars-codec:jar :tars-android:jar | tee "$RUNNER_TEMP/java.log"
+          grep -m1 '^INTEROP_GRADLE_HOME=' "$RUNNER_TEMP/java.log" >> "$GITHUB_ENV"
+      - name: Compile and load phptars
+        working-directory: php/tars-extension
+        run: |
+          phpize
+          ./configure
+          make -j2
+          echo "extension=$PWD/modules/phptars.so" | sudo tee "$(php --ini | sed -n 's|Scan for additional .ini files in: *||p')/30-phptars.ini"
+          php -r 'if (!class_exists("TUPAPI")) exit(1);'
+      - name: Prepare JS and TS dependencies with pinned Tars packages
+        run: |
+          root="$RUNNER_TEMP/node"
+          npm install --prefix "$root" --ignore-scripts --no-audit --no-fund @tars/rpc@2.0.17 @tars/stream@2.1.2 typescript@5.9.3 @types/node@20
+          mv "$root/node_modules/@tars" "$root/published"
+          for pkg in rpc stream registry dyeing monitor utils; do
+            dest="$root/node_modules/@tars/$pkg"
+            mkdir -p "$dest"
+            git -C "nodejs/$pkg" archive HEAD | tar -x -C "$dest"
+          done
+          echo "NODE_TEST_ROOT=$root" >> "$GITHUB_ENV"
+      - name: Exercise all clients and servers
+        run: bash scripts/test-rpc-interop.sh
+      - name: Archive per-direction logs and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpc-interop
+          path: protoc/test/interop/.logs/
+          include-hidden-files: true
+          retention-days: 14

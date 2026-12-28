@@ -68,6 +68,12 @@ web               |manage tars web source implementation
 
 See [docs](https://github.com/TarsCloud/TarsDocs_en).
 
+## Cross-language RPC tests
+
+The [Cross-language RPC workflow](.github/workflows/rpc-interop.yml) builds the pinned SDKs. C++, Go, Rust, Java, Python, PHP, Node.js, TypeScript and Kotlin act as clients and servers. The Android client runs on the host JVM against all nine servers. Each of the 90 pairs checks ping, ten business methods and Push over loopback TCP. PHP uses a CLI listener. Go also probes errors, timeouts and schema evolution. Python and Node.js run additional protocol checks.
+
+After preparing dependencies and environment variables as in the workflow, run `bash scripts/test-rpc-interop.sh` at the repository root. Inspect per-pair logs and tables under `protoc/test/interop/.logs/` or download the `rpc-interop` artifact from Actions.
+
 ## License
 
 The open-source protocol Tars used is BSD-3-Clause, see [LICENSE.md](https://github.com/TarsCloud/TarsDocs_en/blob/master/LICENSE).

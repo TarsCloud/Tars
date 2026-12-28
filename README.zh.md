@@ -59,6 +59,12 @@ Tars由多种模块组成, 分散在多个仓库中, 并且基础框架版本和
 另外各个组件会有自己独立的版本, 当有版本依赖说明时, 各组件会独立说明.
 
 
+### 跨语言 RPC 测试
+
+[Cross-language RPC 工作流](.github/workflows/rpc-interop.yml) 使用根仓库锁定的 SDK 版本。C++、Go、Rust、Java、Python、PHP、Node.js、TypeScript 和 Kotlin 互为客户端和服务端。Android 客户端在宿主 JVM 上调用这九种服务端，共计 90 个方向。每个方向都测试探活、10 个业务方法和推送。Go 另测异常、超时和协议演进，Python 和 Node.js 另测 TUP 和 JSON 的适用场景。
+
+按工作流准备依赖并设置环境变量后，在根目录执行 `bash scripts/test-rpc-interop.sh`。每个方向的日志和汇总表在 `protoc/test/interop/.logs/`。CI 将它们保存为 `rpc-interop` 构件。测试使用本机 TCP 直连，PHP 使用 CLI 监听器。
+
 ### License
 
 Tars的开源协议为BSD-3-Clause，详情参见 [LICENSE](https://github.com/TarsCloud/TarsDocs/blob/master/LICENSE)。
