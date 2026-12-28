@@ -24,7 +24,7 @@ Tars详细介绍参见 [目录](https://tarscloud.github.io/TarsDocs/SUMMARY.htm
 
 ## 统一 IDL 编译器
 
-子模块 [protoc](protoc/README.zh.md) 提供多语言编译器 tarsc。首次构建前执行 `sh scripts/install-tarsc.sh`（Windows PowerShell 用 `.\scripts\install-tarsc.ps1`）。[安装、离线使用和版本切换](TARSC-P13.md)
+子模块 [protoc](protoc/README.zh.md) 提供多语言编译器 tarsc。构建时默认按需安装，设置 `TARSC_AUTO_INSTALL=0` 可关闭。手动预装可执行 `sh scripts/install-tarsc.sh`（Windows PowerShell 用 `.\scripts\install-tarsc.ps1`）。[安装、离线使用和版本切换](TARSC-P13.md)
 
 [从 hello.tars 生成代码](docs/dev/tarsc.md) · [各项目安装入口](TARSC-P13.md#各项目入口) · [迁移与回退](docs/dev/tarsc-migration.md)
 

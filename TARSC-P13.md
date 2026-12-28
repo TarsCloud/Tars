@@ -1,10 +1,10 @@
 # 安装和更新共享的 tarsc 编译器
 
-当前 SDK 锁定 tarsc v1.1.2。首次安装默认从 [CNB Maven](protoc/docs/release.zh.md#cnb-maven-镜像) 下载，也可指定包含同版 ZIP 的离线目录。运行 `bash scripts/check-tarsc-cnb.sh` 可逐个验证九个 SDK 的下载、离线解析和代码生成。
+当前 SDK 锁定 tarsc v1.1.5。首次安装默认从 [CNB Maven](protoc/docs/release.zh.md#cnb-maven-镜像) 下载，也可指定包含同版 ZIP 的离线目录。运行 `bash scripts/check-tarsc-cnb.sh` 可逐个验证九个 SDK 的下载、离线解析和代码生成。
 
 ## 首次构建
 
-从 Tars 总仓库、独立 TarsCpp 或 TarsJava 的根目录执行下列命令之一。若构建提示找不到工具，直接复制提示中的绝对路径命令，然后重跑原构建命令。
+正常构建和 IDL 生成时会按需安装编译器。设置环境变量 `TARSC_AUTO_INSTALL=0` 可仅使用现有工具，设置 `TARSC_OFFLINE=1` 可禁止下载。也可从 Tars 总仓库、独立 TarsCpp 或 TarsJava 的根目录执行下列命令预装。
 
 | 环境 | 安装 | 指定同批 ZIP 所在目录 |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ PowerShell 用 `$compiler = .\scripts\install-tarsc.ps1 -Resolve`，然后执行
 | --- | --- | --- |
 | C++、Java、Rust | `scripts/` | CMake、Gradle、Cargo |
 | Framework、Python 源码 | `tarscpp/scripts/` | CMake |
-| Python wheel | 包内 `tars/scripts/`，缺失时打印完整路径 | `tars2py`、`tars2python` |
+| Python wheel | 包内 `tars/scripts/` | `tars2py`、`tars2python` |
 | Go | TarsGo 下的 `tars/tools/tars2go/scripts/`，已安装启动器也可运行 `tars2go --install-tarsc --assets /path/to/assets` | `tars2go` |
 | Node.js | `@tars/nodetools-cli/scripts/` | 新模板的 `npm run generate` |
 | Web | `rpc/proxy/scripts/` | 两个 `create.sh` |
@@ -40,9 +40,9 @@ PowerShell 用 `$compiler = .\scripts\install-tarsc.ps1 -Resolve`，然后执行
 
 ## 查找、安装和回退
 
-1. 构建只执行本地查找。显式指定 TARSC_EXECUTABLE 或旧变量 TARSC_BIN 时，路径必须绝对、可执行且匹配锁。错误或冲突需要修正或取消变量。
+1. 构建入口调用 `--ensure`（PowerShell 用 `-Ensure`），先检查本机。`--resolve` 和 `-Resolve` 始终只检查本机。显式指定 TARSC_EXECUTABLE 或旧变量 TARSC_BIN 时，路径必须绝对、可执行且匹配锁。错误或冲突需要修正或取消变量。
 2. 未指定路径时校验 PATH 中的 tarsc，再校验 `~/.tars/versions/<版本>/<主机>/<二进制摘要>/`。Windows 使用用户目录。可用 TARSC_CACHE_DIR 指向共享缓存，建议使用绝对路径。不同项目锁定不同版本时可以共存。
-3. 只有用户主动运行安装命令才会下载。脚本用随可信源码分发的 tarsc.lock 验证 ZIP 的 SHA-256 和解压后的程序摘要，再调用 `share --lock` 写入缓存。重复执行复用校验通过的程序。锁文件使用 cmd/package 生成的标准缩进格式，请勿手动压缩或重排。
+3. 缺少匹配版本时默认自动安装。手动安装不受 `TARSC_AUTO_INSTALL` 限制。脚本用随可信源码分发的 tarsc.lock 验证 ZIP 的 SHA-256 和解压后的程序摘要，再调用 `share --lock` 写入缓存。重复执行复用校验通过的程序。锁文件使用 cmd/package 生成的标准缩进格式，请勿手动压缩或重排。
 4. 离线使用 `TARSC_OFFLINE=1` 并指定本地资产目录。镜像设置 `TARSC_MIRROR`，按 `<根地址>/v<版本>/<文件名>` 提供 ZIP。未发布的开发版本可使用总仓库相邻的 protoc/dist。不同构建即使版本字符串相同也可能摘要不同。需要回退时恢复上一个受信的锁和对应安装脚本，并使用同批 ZIP。
 5. 清理旧缓存前确认没有其他项目依赖对应摘要。旧 SDK 与旧发行包仍保留各自行为。
 

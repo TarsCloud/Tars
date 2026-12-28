@@ -32,8 +32,15 @@ jobs:
           git -C protoc fetch --depth=1 origin tag v1.1.5
           test "$(jq -r .commit cpp/tarsc.lock)" = "$(git -C protoc rev-parse 'v1.1.5^{commit}')"
           test -s docs/dev/tarsc/idl.md
-          sh cpp/scripts/install-tarsc.sh
-          tool=$(sh cpp/scripts/install-tarsc.sh --resolve)
+          export TARSC_CACHE_DIR="$RUNNER_TEMP/tarsc-cache"
+          tool=$(sh cpp/scripts/install-tarsc.sh --ensure)
+          export TARSC_AUTO_INSTALL=0 TARSC_OFFLINE=1
+          source scripts/tarsc-projects.sh
+          for sdk in "${tarsc_projects[@]}"; do
+            cmp protoc/scripts/install-tarsc.sh "$sdk/scripts/install-tarsc.sh"
+            cmp protoc/scripts/install-tarsc.ps1 "$sdk/scripts/install-tarsc.ps1"
+            test "$(sh "$sdk/scripts/install-tarsc.sh" --ensure)" = "$tool"
+          done
           "$tool" --version
           "$tool" --compat=tars2cpp --dir="$RUNNER_TEMP" docs/dev/tarsc/Hello.tars
           test -s "$RUNNER_TEMP/Hello.h"

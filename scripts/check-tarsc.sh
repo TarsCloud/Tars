@@ -49,7 +49,7 @@ if sh cpp/scripts/install-tarsc.sh --resolve 2>"$tmp/error"; then exit 1; fi
 grep 'install-tarsc.sh' "$tmp/error"
 tool=$(sh cpp/scripts/install-tarsc.sh --assets "$dist")
 for project in "${tarsc_projects[@]}"; do
-    test "$(sh "$project/scripts/install-tarsc.sh" --resolve)" = "$tool"
+    test "$(TARSC_AUTO_INSTALL=0 sh "$project/scripts/install-tarsc.sh" --ensure)" = "$tool"
 done
 test "$(sh java/scripts/install-tarsc.sh)" = "$tool"
 cmake -P cpp/cmake/CheckTarsc.cmake

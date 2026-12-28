@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 source scripts/tarsc-projects.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-unset TARSC_MIRROR TARSC_OFFLINE TARSC_BIN TARSC_EXECUTABLE
+unset TARSC_AUTO_INSTALL TARSC_MIRROR TARSC_OFFLINE TARSC_BIN TARSC_EXECUTABLE
 for project in "${tarsc_projects[@]}"; do
     case "$project" in
         cpp|*/tarscpp) lang=cpp ;;
@@ -17,7 +17,7 @@ for project in "${tarsc_projects[@]}"; do
     esac
     export TARSC_CACHE_DIR="$tmp/$project/cache"
     installer="$project/scripts/install-tarsc.sh"
-    tool=$(sh "$installer")
+    tool=$(sh "$installer" --ensure)
     [[ "$tool" == "$TARSC_CACHE_DIR/"* ]] || { echo "Remove tarsc from PATH to test downloads" >&2; exit 1; }
     export TARSC_OFFLINE=1
     test "$(sh "$installer" --resolve)" = "$tool"
