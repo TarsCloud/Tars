@@ -1,7 +1,7 @@
 name: tarsc compatibility
 on:
   push:
-    branches: [codex/tarsc-v1]
+    branches: [master, main, codex/tarsc-v1]
 
 permissions:
   contents: read
