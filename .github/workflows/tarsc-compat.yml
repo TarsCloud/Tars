@@ -28,9 +28,9 @@ jobs:
             cmp cpp/tarsc.lock "$lock"
           done
           # The protoc checkout can contain handbook fixes after the binary release.
-          test "$(jq -r .version cpp/tarsc.lock)" = 1.1.5
-          git -C protoc fetch --depth=1 origin tag v1.1.5
-          test "$(jq -r .commit cpp/tarsc.lock)" = "$(git -C protoc rev-parse 'v1.1.5^{commit}')"
+          test "$(jq -r .version cpp/tarsc.lock)" = 1.1.6
+          git -C protoc fetch --depth=1 origin tag v1.1.6
+          test "$(jq -r .commit cpp/tarsc.lock)" = "$(git -C protoc rev-parse 'v1.1.6^{commit}')"
           test -s docs/dev/tarsc/idl.md
           export TARSC_CACHE_DIR="$RUNNER_TEMP/tarsc-cache"
           tool=$(sh cpp/scripts/install-tarsc.sh --ensure)

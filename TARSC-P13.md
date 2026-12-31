@@ -1,6 +1,6 @@
 # 安装和更新共享的 tarsc 编译器
 
-当前 SDK 锁定 tarsc v1.1.5。首次安装默认从 [CNB Maven](protoc/docs/release.zh.md#cnb-maven-镜像) 下载，也可指定包含同版 ZIP 的离线目录。运行 `bash scripts/check-tarsc-cnb.sh` 可逐个验证九个 SDK 的下载、离线解析和代码生成。
+当前 SDK 锁定 tarsc v1.1.6。首次安装默认从 [CNB Maven](protoc/docs/release.zh.md#cnb-maven-镜像) 下载，也可指定包含同版 ZIP 的离线目录。运行 `bash scripts/check-tarsc-cnb.sh` 可逐个验证九个 SDK 的下载、离线解析和代码生成。
 
 ## 首次构建
 
@@ -26,7 +26,7 @@ PowerShell 用 `$compiler = .\scripts\install-tarsc.ps1 -Resolve`，然后执行
 
 ## 使用本地 ZIP 目录
 
-将匹配版本和构建主机的 ZIP 直接放入指定目录。例如 Linux x86_64 可使用 `tarsc-1.1.5-linux-amd64.zip` 或 `tarsc-v1.1.5-linux-amd64.zip`。无需解压。配置后重新执行原构建命令。
+将匹配版本和构建主机的 ZIP 直接放入指定目录。例如 Linux x86_64 可使用 `tarsc-1.1.6-linux-amd64.zip` 或 `tarsc-v1.1.6-linux-amd64.zip`。无需解压。配置后重新执行原构建命令。
 
 ```sh
 export TARSC_ASSETS_DIR=/opt/tianshu/deps
